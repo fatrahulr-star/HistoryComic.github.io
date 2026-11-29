@@ -61,6 +61,9 @@ const btnTutupNotif = document.getElementById('btn-tutup-notif');
 const btnBukaTambah = document.getElementById('btn-buka-tambah');
 const btnTutupTambah = document.getElementById('btn-tutup-tambah');
 const panelTambah = document.getElementById('panel-tambah');
+const inputAutofillLink = document.getElementById('input-autofill-link');
+const btnAmbilAutofill = document.getElementById('btn-ambil-autofill');
+const statusAutofillLink = document.getElementById('status-autofill-link');
 const infoAkunNav = document.getElementById('info-akun-nav');
 const teksUser = document.getElementById('teks-user');
 const btnKeluar = document.getElementById('btn-keluar');
@@ -149,6 +152,8 @@ let idKomikGantiPoster = null;
 let tombolPosterAktif = null;
 let komikSedangDiedit = null;
 let sedangMemprosesAutosave = false;
+let sampulOtomatisUrl = null;
+let linkBacaOtomatis = null;
 
 const SESSION_AUTOSAVE_KEY = 'historysaver_pending_autosave';
 
@@ -397,13 +402,28 @@ btnTutupShinigami.addEventListener('click', () => {
     panelShinigami.style.display = 'none';
 });
 
-inputUrlShinigami.addEventListener('input', () => {
-    const hasil = ekstrakInfoDariUrlShinigami(inputUrlShinigami.value.trim());
+inputUrlShinigami.addEventListener('input', async () => {
+    const url = inputUrlShinigami.value.trim();
+    const hasil = ekstrakInfoDariUrlShinigami(url);
     if (hasil.judul) {
         inputJudulShinigami.value = hasil.judul;
     }
     if (hasil.chapter !== null && !isNaN(hasil.chapter)) {
         inputChapterShinigami.value = hasil.chapter;
+    }
+    // Jika URL Shinigami memakai format kode/UUID tanpa nama komik di slug, ambil judul langsung dari metadata halaman
+    if (url.startsWith('http') && (!hasil.judul || hasil.chapter === null)) {
+        const meta = await ambilMetadataWebUniversal(url);
+        if (meta && meta.title) {
+            const bersih = bersihkanJudulBacaanDariWeb(meta.title);
+            if (bersih && !inputJudulShinigami.value) {
+                inputJudulShinigami.value = bersih;
+            }
+            const chMeta = ekstrakNomorChapterDariTeks(meta.title);
+            if (chMeta !== null && !inputChapterShinigami.value) {
+                inputChapterShinigami.value = chMeta;
+            }
+        }
     }
 });
 
@@ -936,8 +956,466 @@ function kecilkanFoto(fileGambar) {
 // Preview & Ganti Gambar Poster saat memilih file di Form Tambah
 function resetPreviewSampulForm() {
     inputSampul.value = '';
+    sampulOtomatisUrl = null;
+    linkBacaOtomatis = null;
     previewSampulImg.src = '';
     previewSampulWadah.style.display = 'none';
+}
+
+function kecilkanFotoDariUrl(urlGambar) {
+    return new Promise((resolve) => {
+        if (!urlGambar) {
+            resolve(null);
+            return;
+        }
+        const gambar = new Image();
+        gambar.crossOrigin = 'anonymous';
+        const timer = setTimeout(() => resolve(urlGambar), 3500);
+
+        gambar.onload = () => {
+            clearTimeout(timer);
+            try {
+                const canvas = document.createElement('canvas');
+                const lebarMaks = 260;
+                const skala = lebarMaks / (gambar.width || lebarMaks);
+                canvas.width = lebarMaks;
+                canvas.height = (gambar.height || lebarMaks) * skala;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(gambar, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.75));
+            } catch (err) {
+                // Jika server gambar membatasi ekspor canvas (CORS), gunakan URL gambar langsung
+                resolve(urlGambar);
+            }
+        };
+        gambar.onerror = () => {
+            clearTimeout(timer);
+            resolve(urlGambar);
+        };
+        gambar.src = urlGambar;
+    });
+}
+
+async function terapkanSampulOtomatisDariUrl(urlGambar) {
+    if (!urlGambar) return;
+    // Hanya timpa jika user belum memilih file lokal sendiri
+    if (inputSampul.files && inputSampul.files[0]) return;
+
+    sampulOtomatisUrl = await kecilkanFotoDariUrl(urlGambar);
+    if (sampulOtomatisUrl) {
+        previewSampulImg.src = sampulOtomatisUrl;
+        previewSampulWadah.style.display = 'flex';
+    }
+}
+
+// =========================================================================
+// 7B. MESIN PINTAR AUTO-FILL FORM DARI LINK (YOUTUBE, SPOTIFY, SHINIGAMI, DLL.)
+// =========================================================================
+function setStatusAutofill(pesan, kelas = '') {
+    if (!statusAutofillLink) return;
+    statusAutofillLink.textContent = pesan;
+    statusAutofillLink.className = `status-autofill-link ${kelas}`.trim();
+}
+
+function ekstrakIdVideoYouTube(urlInput) {
+    try {
+        const u = new URL(urlInput);
+        const host = u.hostname.toLowerCase();
+        if (host.includes('youtu.be')) {
+            return u.pathname.split('/').filter(Boolean)[0] || null;
+        }
+        if (host.includes('youtube.com')) {
+            if (u.searchParams.get('v')) return u.searchParams.get('v');
+            const matchPath = u.pathname.match(/\/(?:shorts|embed|live)\/([^/?#]+)/i);
+            if (matchPath) return matchPath[1];
+        }
+    } catch (e) {
+        // Abaikan
+    }
+    return null;
+}
+
+function formatDetikKeMenit(totalDetik) {
+    const menit = Math.floor(totalDetik / 60);
+    const detik = Math.floor(totalDetik % 60);
+    return `${menit}:${detik < 10 ? '0' : ''}${detik}`;
+}
+
+function ekstrakTimestampDariUrl(urlInput) {
+    try {
+        const u = new URL(urlInput);
+        const rawT = u.searchParams.get('t') || u.searchParams.get('start') || '';
+        if (!rawT) return '';
+
+        let detikMulai = 0;
+        const matchMenitDetik = rawT.match(/(?:(\d+)m)?(?:(\d+)s)?/i);
+        if (/^\d+$/.test(rawT)) {
+            detikMulai = parseInt(rawT, 10);
+        } else if (matchMenitDetik && (matchMenitDetik[1] || matchMenitDetik[2])) {
+            detikMulai = (parseInt(matchMenitDetik[1] || '0', 10) * 60) + parseInt(matchMenitDetik[2] || '0', 10);
+        }
+
+        if (detikMulai > 0) {
+            return `${formatDetikKeMenit(detikMulai)} - ${formatDetikKeMenit(detikMulai + 30)}`;
+        }
+    } catch (e) {
+        // Abaikan
+    }
+    return '';
+}
+
+function bersihkanJudulLagu(teks) {
+    if (!teks) return '';
+    return teks
+        .replace(/\s*[\[(](?:official\s*(?:music\s*)?(?:video|audio|lyric\s*video|mv|visualizer)|lyrics?|lirik|hd|4k|audio|mv|full\s*ver\.?)[\])]/gi, '')
+        .replace(/\s*[-|–—]\s*(?:youtube|spotify|tiktok|soundcloud|official\s*music\s*video).*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function bersihkanNamaArtis(teks) {
+    if (!teks) return '';
+    return teks
+        .replace(/\s*-\s*topic$/i, '')
+        .replace(/vevo$/i, '')
+        .replace(/\s*official$/i, '')
+        .trim();
+}
+
+function uraiJudulDanArtisLagu(rawTitle, rawAuthor = '', rawDescription = '') {
+    let judul = bersihkanJudulLagu(rawTitle || '');
+    let artis = bersihkanNamaArtis(rawAuthor || '');
+
+    // Jika judul berformat "Nama Artis - Judul Lagu" atau "Nama Artis – Judul Lagu"
+    const pemisahMatch = judul.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    if (pemisahMatch) {
+        const bagianKiri = pemisahMatch[1].trim();
+        const bagianKanan = bersihkanJudulLagu(pemisahMatch[2].trim());
+        if (!artis || bagianKiri.toLowerCase().includes(artis.toLowerCase()) || artis.toLowerCase().includes(bagianKiri.toLowerCase())) {
+            artis = bagianKiri;
+            judul = bagianKanan;
+        } else {
+            // Kadang formatnya "Judul Lagu - Nama Artis" atau tetap "Artis - Judul"
+            artis = bagianKiri;
+            judul = bagianKanan;
+        }
+    }
+
+    // Jika dari Spotify description terdapat pola "Song · Artist · 2024" atau "Artist · Song"
+    if (!artis && rawDescription) {
+        const parts = rawDescription.split('·').map((s) => s.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+            artis = parts[1].replace(/^by\s+/i, '').trim();
+        }
+    }
+
+    return { judul: judul || rawTitle || '', artis };
+}
+
+function deteksiPlatformAtauVibeLagu(urlInput, teksGabungan) {
+    const u = (urlInput || '').toLowerCase();
+    const t = (teksGabungan || '').toLowerCase();
+
+    if (u.includes('tiktok.com')) return 'TikTok Sound';
+    if (u.includes('instagram.com')) return 'Instagram Story / Reels';
+    if (u.includes('youtube.com/shorts/')) return 'YouTube Shorts';
+    if (/\b(ost|anime|opening|ending|phonk|remix|hype|gaming|amv)\b/i.test(t)) {
+        return 'Vibe Hype / Anime / Gaming';
+    }
+    if (/\b(chill|lofi|lo-fi|aesthetic|sad|galau|acoustic|slowed|reverb|night|rain)\b/i.test(t)) {
+        return 'Vibe Aesthetic / Chill';
+    }
+    return 'Semua Sosmed';
+}
+
+function deteksiKategoriDariUrl(urlInput) {
+    const u = (urlInput || '').toLowerCase();
+    if (/(youtube\.com|youtu\.be|spotify\.com|spotify\.link|tiktok\.com|soundcloud\.com|instagram\.com|music\.apple\.com|deezer\.com)/.test(u)) {
+        return 'Lagu / Soundtrack';
+    }
+    if (/(goodreads\.com|books\.google|gramedia\.com|openlibrary\.org)/.test(u)) {
+        return 'Buku Bacaan Biasa';
+    }
+    if (/(novelupdates\.com|webnovel\.com|syosetu\.com|kakuyomu\.jp|wuxiaworld|lightnovel|ln-)/.test(u)) {
+        return 'Light Novel';
+    }
+    if (/(wattpad\.com|royalroad\.com|\/novel\/)/.test(u)) {
+        return 'Novel Biasa';
+    }
+    if (/(shinigami|komik|manga|manhwa|manhua|webtoons\.com|mangadex|kiryuu|bato\.to|asura|\/series\/)/.test(u)) {
+        return 'Komik';
+    }
+    return inputKategori.value || kategoriAktif || 'Komik';
+}
+
+function bersihkanJudulBacaanDariWeb(rawTitle) {
+    if (!rawTitle) return '';
+    return rawTitle
+        .replace(/^(?:baca\s+komik|baca\s+manga|baca\s+manhwa|baca\s+manhua|baca\s+novel|baca)\s+/i, '')
+        .replace(/\s*[-–|:]?\s*(?:chapter|ch\.?|bab|episode|ep\.?)\s*\d+(?:[.,]\d+)?.*$/i, '')
+        .replace(/\s*[-–|]\s*(?:shinigami|komiku|kiryuu|komikcast|komikindo|mgkomik|mangadex|webtoon|wattpad|goodreads).*$/i, '')
+        .replace(/\s+(?:bahasa\s+indonesia|sub\s+indo|indo)$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function ekstrakNomorChapterDariTeks(teks) {
+    if (!teks) return null;
+    const m = teks.match(/(?:chapter|ch\.?|bab|episode|ep\.?)\s*[-_:#]?\s*(\d+(?:[.,]\d+)?)/i);
+    return m ? parseFloat(m[1].replace(',', '.')) : null;
+}
+
+function ekstrakNomorVolumeDariTeks(teks) {
+    if (!teks) return null;
+    const m = teks.match(/(?:volume|vol\.?)\s*[-_:#]?\s*(\d+)/i);
+    return m ? parseInt(m[1], 10) : null;
+}
+
+async function fetchDenganTimeout(url, ms = 5500) {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), ms);
+    try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(id);
+        return res;
+    } catch (e) {
+        clearTimeout(id);
+        throw e;
+    }
+}
+
+async function ambilMetadataWebUniversal(urlInput) {
+    const hasil = {
+        title: '',
+        author: '',
+        description: '',
+        image: ''
+    };
+
+    const uLower = urlInput.toLowerCase();
+
+    // 1. Coba oEmbed cepat untuk YouTube, Spotify, TikTok, SoundCloud
+    try {
+        let oembedUrl = '';
+        if (uLower.includes('youtube.com') || uLower.includes('youtu.be')) {
+            oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(urlInput)}&format=json`;
+        } else if (uLower.includes('spotify.com')) {
+            oembedUrl = `https://open.spotify.com/oembed?url=${encodeURIComponent(urlInput)}`;
+        } else if (uLower.includes('soundcloud.com') || uLower.includes('tiktok.com')) {
+            oembedUrl = `https://noembed.com/embed?url=${encodeURIComponent(urlInput)}`;
+        }
+
+        if (oembedUrl) {
+            const res = await fetchDenganTimeout(oembedUrl, 4500);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.title) hasil.title = data.title;
+                if (data.author_name) hasil.author = data.author_name;
+                if (data.thumbnail_url) hasil.image = data.thumbnail_url;
+            }
+        }
+    } catch (e) {
+        // Lanjut ke fallback berikutnya
+    }
+
+    // Fallback thumbnail instan untuk YouTube jika belum dapat
+    if (!hasil.image && (uLower.includes('youtube.com') || uLower.includes('youtu.be'))) {
+        const ytId = ekstrakIdVideoYouTube(urlInput);
+        if (ytId) {
+            hasil.image = `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
+        }
+    }
+
+    // 2. Jika judul atau gambar atau author belum lengkap, gunakan Microlink OpenGraph API
+    if (!hasil.title || !hasil.image || (uLower.includes('spotify.com') && !hasil.author)) {
+        try {
+            const resMl = await fetchDenganTimeout(`https://api.microlink.io/?url=${encodeURIComponent(urlInput)}`, 5500);
+            if (resMl.ok) {
+                const jsonMl = await resMl.json();
+                const d = jsonMl && jsonMl.data ? jsonMl.data : null;
+                if (d) {
+                    if (!hasil.title && d.title) hasil.title = d.title;
+                    if (!hasil.author && d.author) hasil.author = d.author;
+                    if (!hasil.description && d.description) hasil.description = d.description;
+                    if (!hasil.image && d.image && d.image.url) hasil.image = d.image.url;
+                }
+            }
+        } catch (e) {
+            // Lanjut ke fallback berikutnya
+        }
+    }
+
+    // 3. Fallback AllOrigins HTML OpenGraph Parser jika masih belum mendapatkan judul
+    if (!hasil.title) {
+        try {
+            const resAo = await fetchDenganTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(urlInput)}`, 6000);
+            if (resAo.ok) {
+                const jsonAo = await resAo.json();
+                if (jsonAo && jsonAo.contents) {
+                    const docHtml = new DOMParser().parseFromString(jsonAo.contents, 'text/html');
+                    const ogTitle = docHtml.querySelector('meta[property="og:title"], meta[name="twitter:title"]');
+                    const ogImage = docHtml.querySelector('meta[property="og:image"], meta[name="twitter:image"]');
+                    const ogDesc = docHtml.querySelector('meta[property="og:description"], meta[name="description"]');
+                    const metaAuthor = docHtml.querySelector('meta[name="author"]');
+                    const h1 = docHtml.querySelector('h1');
+
+                    hasil.title = (ogTitle && ogTitle.getAttribute('content')) ||
+                        (h1 && h1.textContent) ||
+                        docHtml.title || '';
+                    if (!hasil.image && ogImage) {
+                        hasil.image = ogImage.getAttribute('content') || '';
+                    }
+                    if (!hasil.description && ogDesc) {
+                        hasil.description = ogDesc.getAttribute('content') || '';
+                    }
+                    if (!hasil.author && metaAuthor) {
+                        hasil.author = metaAuthor.getAttribute('content') || '';
+                    }
+                }
+            }
+        } catch (e) {
+            // Abaikan
+        }
+    }
+
+    return hasil;
+}
+
+async function isiFormOtomatisDariUrl(urlMentah) {
+    const urlInput = (urlMentah || '').trim();
+    if (!urlInput || !/^https?:\/\//i.test(urlInput)) {
+        setStatusAutofill('⚠️ Masukkan link website yang valid (diawali https:// atau http://).', 'peringatan');
+        return;
+    }
+
+    setStatusAutofill('⏳ Sedang mengambil informasi otomatis dari link...', 'loading');
+    if (btnAmbilAutofill) btnAmbilAutofill.disabled = true;
+
+    try {
+        // 1. Deteksi kategori otomatis berdasarkan domain/URL
+        const tipeTerdeteksi = deteksiKategoriDariUrl(urlInput);
+        sesuaikanFormKategori(tipeTerdeteksi);
+
+        // 2. Ekstraksi instan dari struktur URL (slug & parameter)
+        const infoUrl = ekstrakInfoDariUrlShinigami(urlInput);
+        const timestampUrl = ekstrakTimestampDariUrl(urlInput);
+        const volUrl = ekstrakNomorVolumeDariTeks(urlInput);
+
+        if (tipeTerdeteksi === 'Lagu / Soundtrack') {
+            inputLinkLagu.value = urlInput;
+            if (timestampUrl) {
+                inputTimestampLagu.value = timestampUrl;
+            }
+            const ytId = ekstrakIdVideoYouTube(urlInput);
+            if (ytId) {
+                terapkanSampulOtomatisDariUrl(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`);
+            }
+        } else {
+            linkBacaOtomatis = urlInput;
+            if (infoUrl.judul) inputJudul.value = infoUrl.judul;
+            if (infoUrl.chapter !== null && !isNaN(infoUrl.chapter)) {
+                if (tipeTerdeteksi === 'Buku Bacaan Biasa') {
+                    inputHalamanAwal.value = inputHalamanAwal.value || 1;
+                    inputHalamanAkhir.value = infoUrl.chapter;
+                } else {
+                    inputChapter.value = infoUrl.chapter;
+                }
+            }
+            if (volUrl && tipeTerdeteksi === 'Light Novel') {
+                inputVolume.value = volUrl;
+            }
+        }
+
+        // 3. Ambil metadata lengkap (Judul asli, Penyanyi/Artis, Chapter, & Thumbnail/Poster) dari halaman tersebut
+        const meta = await ambilMetadataWebUniversal(urlInput);
+
+        if (tipeTerdeteksi === 'Lagu / Soundtrack') {
+            const { judul, artis } = uraiJudulDanArtisLagu(meta.title, meta.author, meta.description);
+            if (judul) inputJudul.value = judul;
+            if (artis) inputArtisLagu.value = artis;
+
+            const platformTerdeteksi = deteksiPlatformAtauVibeLagu(urlInput, `${meta.title} ${meta.description}`);
+            inputPlatformLagu.value = platformTerdeteksi;
+
+            if (!inputCatatanLagu.value && meta.title) {
+                inputCatatanLagu.value = `Sumber: ${meta.title}`;
+            }
+        } else {
+            // Untuk Komik, Light Novel, Novel Biasa, atau Buku Bacaan Biasa
+            const judulWeb = bersihkanJudulBacaanDariWeb(meta.title);
+            if (judulWeb && (!inputJudul.value || inputJudul.value.length < 3)) {
+                inputJudul.value = judulWeb;
+            }
+
+            const chWeb = ekstrakNomorChapterDariTeks(meta.title) || ekstrakNomorChapterDariTeks(meta.description);
+            if (chWeb !== null && !inputChapter.value) {
+                inputChapter.value = chWeb;
+            }
+            if (!inputChapter.value && tipeTerdeteksi !== 'Buku Bacaan Biasa') {
+                inputChapter.value = 1;
+            }
+            if (tipeTerdeteksi === 'Buku Bacaan Biasa') {
+                if (!inputHalamanAwal.value) inputHalamanAwal.value = 1;
+                if (!inputHalamanAkhir.value) inputHalamanAkhir.value = chWeb || 1;
+            }
+
+            const volWeb = ekstrakNomorVolumeDariTeks(meta.title);
+            if (volWeb && tipeTerdeteksi === 'Light Novel' && !inputVolume.value) {
+                inputVolume.value = volWeb;
+            }
+        }
+
+        if (meta.image) {
+            await terapkanSampulOtomatisDariUrl(meta.image);
+        }
+
+        if (inputJudul.value) {
+            setStatusAutofill(`✅ Berhasil mengisi data otomatis untuk "${inputJudul.value}"! Silakan cek atau langsung klik Simpan.`, 'sukses');
+        } else {
+            setStatusAutofill('ℹ️ Link berhasil ditempel. Sebagian info telah disesuaikan, silakan lengkapi judul jika diperlukan.', 'peringatan');
+        }
+    } catch (err) {
+        setStatusAutofill('⚠️ Sebagian data diambil dari link. Silakan periksa kolom di bawah sebelum menyimpan.', 'peringatan');
+    } finally {
+        if (btnAmbilAutofill) btnAmbilAutofill.disabled = false;
+    }
+}
+
+let timerDebounceAutofill = null;
+if (inputAutofillLink) {
+    inputAutofillLink.addEventListener('input', () => {
+        if (timerDebounceAutofill) clearTimeout(timerDebounceAutofill);
+        const val = inputAutofillLink.value.trim();
+        if (!val) {
+            setStatusAutofill('Tempelkan link agar Judul, Artis/Chapter, Platform, dan Gambar Sampul terisi otomatis tanpa mengetik.');
+            return;
+        }
+        if (/^https?:\/\/.+/i.test(val)) {
+            timerDebounceAutofill = setTimeout(() => {
+                isiFormOtomatisDariUrl(val);
+            }, 350);
+        }
+    });
+}
+
+if (btnAmbilAutofill) {
+    btnAmbilAutofill.addEventListener('click', () => {
+        isiFormOtomatisDariUrl(inputAutofillLink ? inputAutofillLink.value : '');
+    });
+}
+
+// Jika pengguna langsung menempelkan link di kolom "Link Audio / Lagu (Opsional)", otomatis ambil juga datanya!
+if (inputLinkLagu) {
+    inputLinkLagu.addEventListener('input', () => {
+        const val = inputLinkLagu.value.trim();
+        if (/^https?:\/\/.+/i.test(val) && !inputJudul.value.trim()) {
+            if (inputAutofillLink) inputAutofillLink.value = val;
+            if (timerDebounceAutofill) clearTimeout(timerDebounceAutofill);
+            timerDebounceAutofill = setTimeout(() => {
+                isiFormOtomatisDariUrl(val);
+            }, 350);
+        }
+    });
 }
 
 inputSampul.addEventListener('change', () => {
@@ -1018,10 +1496,14 @@ formKomik.addEventListener('submit', async (e) => {
         ? halAkhir
         : (isLagu ? 0 : (Number(inputChapter.value) || 0));
 
-    let dataFoto = null;
+    let dataFoto = sampulOtomatisUrl || null;
     if (inputSampul.files && inputSampul.files[0]) {
         dataFoto = await kecilkanFoto(inputSampul.files[0]);
     }
+
+    const linkBacaSimpan = (!isLagu && (linkBacaOtomatis || (inputAutofillLink && inputAutofillLink.value.trim())))
+        ? (linkBacaOtomatis || inputAutofillLink.value.trim())
+        : null;
 
     await addDoc(collection(db, "koleksi_komik"), {
         uid: userSaatIni.uid,
@@ -1036,11 +1518,14 @@ formKomik.addEventListener('submit', async (e) => {
         platformLagu: isLagu ? inputPlatformLagu.value : null,
         linkLagu: isLagu ? inputLinkLagu.value.trim() : null,
         catatanLagu: isLagu ? inputCatatanLagu.value.trim() : null,
+        linkBaca: linkBacaSimpan,
         status: inputStatus.value,
         sampul: dataFoto
     });
 
     formKomik.reset();
+    if (inputAutofillLink) inputAutofillLink.value = '';
+    setStatusAutofill('Tempelkan link agar Judul, Artis/Chapter, Platform, dan Gambar Sampul terisi otomatis tanpa mengetik.');
     resetPreviewSampulForm();
     btnSimpanKomik.textContent = 'Simpan ke Koleksi';
     btnSimpanKomik.disabled = false;
