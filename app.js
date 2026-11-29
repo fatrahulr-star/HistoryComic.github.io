@@ -43,6 +43,21 @@ const linkGantiMode = document.getElementById('link-ganti-mode');
 const teksBantuanAuth = document.getElementById('teks-bantuan-auth');
 
 const btnBukaLogin = document.getElementById('btn-buka-login');
+const btnBukaShinigami = document.getElementById('btn-buka-shinigami');
+const btnTutupShinigami = document.getElementById('btn-tutup-shinigami');
+const panelShinigami = document.getElementById('panel-shinigami');
+const formShinigamiUrl = document.getElementById('form-shinigami-url');
+const inputUrlShinigami = document.getElementById('input-url-shinigami');
+const inputJudulShinigami = document.getElementById('input-judul-shinigami');
+const inputChapterShinigami = document.getElementById('input-chapter-shinigami');
+const datalistJudulKomik = document.getElementById('daftar-judul-komik-user');
+const btnSimpanShinigami = document.getElementById('btn-simpan-shinigami');
+const linkBookmarkletShinigami = document.getElementById('link-bookmarklet-shinigami');
+const btnSalinBookmarklet = document.getElementById('btn-salin-bookmarklet');
+const notifAutosave = document.getElementById('notif-autosave');
+const teksNotifAutosave = document.getElementById('teks-notif-autosave');
+const btnTutupNotif = document.getElementById('btn-tutup-notif');
+
 const btnBukaTambah = document.getElementById('btn-buka-tambah');
 const btnTutupTambah = document.getElementById('btn-tutup-tambah');
 const panelTambah = document.getElementById('panel-tambah');
@@ -133,6 +148,292 @@ let koleksiKomik = [];
 let idKomikGantiPoster = null;
 let tombolPosterAktif = null;
 let komikSedangDiedit = null;
+let sedangMemprosesAutosave = false;
+
+const SESSION_AUTOSAVE_KEY = 'historysaver_pending_autosave';
+
+// =========================================================================
+// FITUR AUTO-SAVE & PARSER DARI SHINIGAMI (s1.shinigami.mx)
+// =========================================================================
+function tangkapParameterAutoSaveUrl() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autosave') === '1') {
+        const judul = (params.get('judul') || '').trim();
+        const chRaw = params.get('chapter');
+        const chapter = chRaw !== null ? parseFloat(String(chRaw).replace(',', '.')) : null;
+        const urlAsal = (params.get('url') || '').trim();
+        const autoclose = params.get('autoclose') === '1';
+
+        if (judul && chapter !== null && !isNaN(chapter)) {
+            sessionStorage.setItem(SESSION_AUTOSAVE_KEY, JSON.stringify({
+                judul,
+                chapter,
+                urlAsal,
+                autoclose
+            }));
+        }
+
+        // Bersihkan query URL agar tidak tersimpan ganda saat di-refresh
+        const urlBersih = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, urlBersih);
+    }
+}
+
+tangkapParameterAutoSaveUrl();
+
+function normalisasiJudulKomik(teks) {
+    return (teks || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+function slugKeJudulKomik(slug) {
+    if (!slug) return '';
+    return slug
+        .replace(/-(bahasa-indonesia|sub-indo|indo)$/i, '')
+        .replace(/-chapter-\d+.*$/i, '')
+        .split('-')
+        .filter(Boolean)
+        .map((k) => k.charAt(0).toUpperCase() + k.slice(1))
+        .join(' ');
+}
+
+function ekstrakInfoDariUrlShinigami(urlInput) {
+    let judul = '';
+    let chapter = null;
+
+    if (!urlInput) return { judul, chapter };
+
+    try {
+        const parsed = new URL(urlInput);
+        const path = decodeURIComponent(parsed.pathname);
+
+        // Deteksi nomor chapter dari URL
+        const matchCh = path.match(/(?:chapter|ch)[-_/](\d+(?:[.,]\d+)?)/i) ||
+            parsed.search.match(/[?&]chapter=(\d+(?:[.,]\d+)?)/i);
+        if (matchCh) {
+            chapter = parseFloat(matchCh[1].replace(',', '.'));
+        }
+
+        // Deteksi slug judul dari /series/nama-komik/... atau /komik/nama-komik/...
+        const matchSeries = path.match(/\/(?:series|komik|manga|manhwa|manhua)\/([^/]+)/i);
+        if (matchSeries && !/^[0-9a-f-]{24,}$/i.test(matchSeries[1])) {
+            judul = slugKeJudulKomik(matchSeries[1]);
+        }
+
+        // Jika format /chapter/nama-komik-chapter-110/
+        if (!judul) {
+            const segmenList = path.split('/').filter(Boolean);
+            for (const seg of segmenList) {
+                if (/chapter-\d+/i.test(seg) && !/^chapter-\d+$/i.test(seg)) {
+                    const kandidat = slugKeJudulKomik(seg);
+                    if (kandidat && kandidat.length > 2) {
+                        judul = kandidat;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Cek apakah URL tersebut cocok dengan linkBaca komik yang sudah ada di koleksi
+        if (!judul && koleksiKomik.length > 0) {
+            const cocokLink = koleksiKomik.find((item) => item.linkBaca && urlInput.includes(item.linkBaca));
+            if (cocokLink) {
+                judul = cocokLink.judul;
+            }
+        }
+    } catch (e) {
+        // Jika bukan URL penuh, coba ekstrak langsung dari teks
+        const matchChTeks = urlInput.match(/(?:chapter|ch\.?)\s*[-_/]?\s*(\d+(?:[.,]\d+)?)/i);
+        if (matchChTeks) {
+            chapter = parseFloat(matchChTeks[1].replace(',', '.'));
+        }
+    }
+
+    return { judul, chapter };
+}
+
+function tampilkanNotifAutoSave(pesanHTML) {
+    teksNotifAutosave.innerHTML = pesanHTML;
+    notifAutosave.style.display = 'flex';
+}
+
+btnTutupNotif.addEventListener('click', () => {
+    notifAutosave.style.display = 'none';
+});
+
+async function catatAtauPerbaruiKomikShinigami(judulInput, chapterInput, urlAsal = '', autoclose = false) {
+    if (!userSaatIni) return;
+
+    const judulBersih = judulInput.trim();
+    const chapterAngka = Number(chapterInput) || 0;
+    const targetNorm = normalisasiJudulKomik(judulBersih);
+
+    // Cari apakah komik sudah ada di koleksi user
+    const komikLama = koleksiKomik.find((item) => {
+        const tipe = normalisasiKategori(item.kategori);
+        if (tipe !== 'Komik') return false;
+        const normItem = normalisasiJudulKomik(item.judul);
+        return normItem === targetNorm || (normItem.length > 4 && (normItem.includes(targetNorm) || targetNorm.includes(normItem)));
+    });
+
+    if (komikLama) {
+        const chSebelumnya = Number(komikLama.chapter) || 0;
+        const dataUpdate = {
+            chapter: chapterAngka
+        };
+        if (urlAsal) {
+            dataUpdate.linkBaca = urlAsal;
+        }
+
+        await updateDoc(doc(db, "koleksi_komik", komikLama.id), dataUpdate);
+        tampilkanNotifAutoSave(
+            `⚡ <strong>Tercatat Otomatis dari Shinigami:</strong> Komik <strong>${bersihkanTeks(komikLama.judul)}</strong> diperbarui dari <strong>Ch. ${chSebelumnya}</strong> ➔ <strong>Ch. ${chapterAngka}</strong>!`
+        );
+    } else {
+        await addDoc(collection(db, "koleksi_komik"), {
+            uid: userSaatIni.uid,
+            kategori: 'Komik',
+            judul: judulBersih,
+            volume: null,
+            chapter: chapterAngka,
+            halamanAwal: null,
+            halamanAkhir: null,
+            status: 'Sedang Dibaca',
+            linkBaca: urlAsal || null,
+            sampul: null
+        });
+        tampilkanNotifAutoSave(
+            `⚡ <strong>Tercatat Otomatis dari Shinigami:</strong> Komik baru <strong>${bersihkanTeks(judulBersih)}</strong> (<strong>Ch. ${chapterAngka}</strong>) otomatis ditambahkan ke koleksimu!`
+        );
+    }
+
+    sinkronkanTabDenganKategori('Komik');
+    await muatKomikDariCloud();
+
+    if (autoclose) {
+        setTimeout(() => {
+            window.close();
+        }, 1800);
+    }
+}
+
+async function prosesAntrianAutoSave() {
+    if (!userSaatIni || sedangMemprosesAutosave) return;
+    const raw = sessionStorage.getItem(SESSION_AUTOSAVE_KEY);
+    if (!raw) return;
+
+    sessionStorage.removeItem(SESSION_AUTOSAVE_KEY);
+    sedangMemprosesAutosave = true;
+
+    try {
+        const data = JSON.parse(raw);
+        if (data && data.judul && data.chapter !== null) {
+            await catatAtauPerbaruiKomikShinigami(data.judul, data.chapter, data.urlAsal || '', Boolean(data.autoclose));
+        }
+    } catch (e) {
+        // Abaikan jika JSON rusak
+    } finally {
+        sedangMemprosesAutosave = false;
+    }
+}
+
+// Buat Kode Bookmarklet 1-Klik Dinamis menuju URL HistorySaver saat ini
+function bangunKodeBookmarklet() {
+    const baseAppUrl = window.location.origin + window.location.pathname;
+    const kodeJS = `(function(){` +
+        `var u=location.href,p=location.pathname,t=document.title||'';` +
+        `var m=p.match(/chapter[-_/](\\d+(?:[.,]\\d+)?)/i)||u.match(/[?&]chapter=(\\d+(?:[.,]\\d+)?)/i)||t.match(/(?:chapter|ch\\.?)\\s*(\\d+(?:[.,]\\d+)?)/i);` +
+        `var c=m?m[1].replace(',','.'):prompt('Masukkan Nomor Chapter yang selesai dibaca:','1');` +
+        `if(!c)return;` +
+        `var j='';` +
+        `var els=document.querySelectorAll('a[href*="/series/"],a[href*="/komik/"],a[href*="/manga/"],.breadcrumb a');` +
+        `for(var i=0;i<els.length;i++){` +
+        `var tx=(els[i].textContent||'').trim();` +
+        `if(tx.length>2&&!/^(home|beranda|series|komik|manga|chapter)/i.test(tx)){j=tx;break;}` +
+        `}` +
+        `if(!j){j=t.replace(/^(baca\\s+komik|baca)\\s+/i,'').replace(/\\s*[-–|:]?\\s*(chapter|ch\\.?)\\s*\\d+.*$/i,'').replace(/\\s*[-–|]\\s*shinigami.*$/i,'').trim();}` +
+        `if(!j||/shinigami/i.test(j)){j=prompt('Judul Komik:',j||'');}` +
+        `if(!j)return;` +
+        `window.open('${baseAppUrl}?autosave=1&judul='+encodeURIComponent(j)+'&chapter='+encodeURIComponent(c)+'&url='+encodeURIComponent(u),'_blank');` +
+        `})();`;
+    return `javascript:${kodeJS}`;
+}
+
+function inisialisasiBookmarkletUI() {
+    const kode = bangunKodeBookmarklet();
+    if (linkBookmarkletShinigami) {
+        linkBookmarkletShinigami.href = kode;
+    }
+    if (btnSalinBookmarklet) {
+        btnSalinBookmarklet.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(kode);
+                const asli = btnSalinBookmarklet.textContent;
+                btnSalinBookmarklet.textContent = '✅ Kode Bookmark Tersalin!';
+                setTimeout(() => {
+                    btnSalinBookmarklet.textContent = asli;
+                }, 2000);
+            } catch (e) {
+                prompt('Salin kode bookmarklet ini:', kode);
+            }
+        });
+    }
+}
+
+inisialisasiBookmarkletUI();
+
+btnBukaShinigami.addEventListener('click', () => {
+    if (panelShinigami.style.display === 'none') {
+        panelTambah.style.display = 'none';
+        panelShinigami.style.display = 'block';
+    } else {
+        panelShinigami.style.display = 'none';
+    }
+});
+
+btnTutupShinigami.addEventListener('click', () => {
+    panelShinigami.style.display = 'none';
+});
+
+inputUrlShinigami.addEventListener('input', () => {
+    const hasil = ekstrakInfoDariUrlShinigami(inputUrlShinigami.value.trim());
+    if (hasil.judul) {
+        inputJudulShinigami.value = hasil.judul;
+    }
+    if (hasil.chapter !== null && !isNaN(hasil.chapter)) {
+        inputChapterShinigami.value = hasil.chapter;
+    }
+});
+
+formShinigamiUrl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btnSimpanShinigami.textContent = 'Menyimpan ke Cloud...';
+    btnSimpanShinigami.disabled = true;
+
+    try {
+        await catatAtauPerbaruiKomikShinigami(
+            inputJudulShinigami.value,
+            inputChapterShinigami.value,
+            inputUrlShinigami.value.trim(),
+            false
+        );
+        formShinigamiUrl.reset();
+        panelShinigami.style.display = 'none';
+    } finally {
+        btnSimpanShinigami.textContent = '⚡ Catat Selesai Baca ke Koleksi';
+        btnSimpanShinigami.disabled = false;
+    }
+});
+
+function perbaruiDatalistJudulKomik() {
+    if (!datalistJudulKomik) return;
+    const daftarKomikSaja = koleksiKomik.filter((k) => normalisasiKategori(k.kategori) === 'Komik');
+    datalistJudulKomik.innerHTML = daftarKomikSaja
+        .map((k) => `<option value="${bersihkanTeks(k.judul)}"></option>`)
+        .join('');
+}
 
 function normalisasiKategori(kategoriData) {
     if (!kategoriData) return 'Komik';
@@ -312,23 +613,27 @@ document.getElementById('btn-login-google').addEventListener('click', async () =
 btnKeluar.addEventListener('click', () => signOut(auth));
 
 // 4. PANTAU STATUS LOGIN PENGGUNA
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
     if (user) {
         userSaatIni = user;
         modalAuth.style.display = 'none';
         btnBukaLogin.style.display = 'none';
+        btnBukaShinigami.style.display = 'inline-block';
         btnBukaTambah.style.display = 'inline-block';
         infoAkunNav.style.display = 'flex';
         teksUser.textContent = user.email;
-        muatKomikDariCloud();
+        await muatKomikDariCloud();
+        await prosesAntrianAutoSave();
     } else {
         userSaatIni = null;
         koleksiKomik = [];
         modalAuth.style.display = 'flex';
         btnBukaLogin.style.display = 'inline-block';
+        btnBukaShinigami.style.display = 'none';
         btnBukaTambah.style.display = 'none';
         infoAkunNav.style.display = 'none';
         panelTambah.style.display = 'none';
+        panelShinigami.style.display = 'none';
         showcaseAudioWadah.style.display = 'none';
         wadahDaftar.innerHTML = '';
         totalKomikBadge.textContent = `0 ${kategoriAktif}`;
@@ -346,6 +651,7 @@ async function muatKomikDariCloud() {
         koleksiKomik.push({ id: dokumen.id, ...dokumen.data() });
     });
 
+    perbaruiDatalistJudulKomik();
     tampilkanKomik();
 }
 
@@ -516,6 +822,10 @@ function tampilkanKomik() {
         let labelEditCabang = '📝 Edit Nama & Chapter';
         let infoTambahanLaguHTML = '';
 
+        const tombolBukaLinkBacaHTML = (!isLagu && komik.linkBaca)
+            ? `<a href="${bersihkanTeks(komik.linkBaca)}" target="_blank" rel="noopener noreferrer" class="btn-aksi-lagu" title="Buka Halaman Baca (Shinigami)">🔗</a>`
+            : '';
+
         if (isLagu) {
             const jmlDipakai = Number(komik.chapter) || 0;
             const bagianDetik = komik.timestampLagu ? `⏱️ ${bersihkanTeks(komik.timestampLagu)}` : `🎵 Dipakai ${jmlDipakai}x`;
@@ -545,14 +855,14 @@ function tampilkanKomik() {
             const halAwal = komik.halamanAwal || 1;
             const halAkhir = komik.halamanAkhir || komik.chapter || 1;
             teksChapter = `Hal. ${halAwal} - ${halAkhir}`;
-            aksiTambahHTML = `<button class="btn-plus-ch" onclick="tambahHalaman('${komik.id}', ${halAkhir})" title="Tambah 1 Halaman">+1</button>`;
+            aksiTambahHTML = `${tombolBukaLinkBacaHTML}<button class="btn-plus-ch" onclick="tambahHalaman('${komik.id}', ${halAkhir})" title="Tambah 1 Halaman">+1</button>`;
             labelEditCabang = '📝 Edit Nama & Halaman';
         } else if (isLightNovel && komik.volume) {
             teksChapter = `Vol. ${komik.volume} • Ch. ${komik.chapter}`;
-            aksiTambahHTML = `<button class="btn-plus-ch" onclick="tambahChapter('${komik.id}', ${komik.chapter})" title="Tambah 1 Chapter">+1</button>`;
+            aksiTambahHTML = `${tombolBukaLinkBacaHTML}<button class="btn-plus-ch" onclick="tambahChapter('${komik.id}', ${komik.chapter})" title="Tambah 1 Chapter">+1</button>`;
         } else {
             teksChapter = `Ch. ${komik.chapter}`;
-            aksiTambahHTML = `<button class="btn-plus-ch" onclick="tambahChapter('${komik.id}', ${komik.chapter})" title="Tambah 1 Chapter">+1</button>`;
+            aksiTambahHTML = `${tombolBukaLinkBacaHTML}<button class="btn-plus-ch" onclick="tambahChapter('${komik.id}', ${komik.chapter})" title="Tambah 1 Chapter">+1</button>`;
         }
 
         kartu.innerHTML = `
@@ -654,6 +964,7 @@ btnHapusSampulForm.addEventListener('click', () => {
 
 btnBukaTambah.addEventListener('click', () => {
     if (panelTambah.style.display === 'none') {
+        panelShinigami.style.display = 'none';
         sesuaikanFormKategori(kategoriAktif);
         panelTambah.style.display = 'block';
     } else {

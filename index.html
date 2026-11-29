@@ -15,6 +15,7 @@
             <h1>History<span>Saver</span></h1>
         </div>
         <div class="nav-actions">
+            <button id="btn-buka-shinigami" class="btn-shinigami-nav" style="display: none;">⚡ Auto Shinigami</button>
             <button id="btn-buka-tambah" class="btn-tambah-nav" style="display: none;">+ Tambah Komik</button>
             <div id="info-akun-nav" class="info-akun-nav" style="display: none;">
                 <span id="teks-user"></span>
@@ -26,6 +27,12 @@
 
     <!-- KONTEN UTAMA -->
     <main class="container">
+        <!-- Banner Notifikasi Auto-Save dari Shinigami -->
+        <div id="notif-autosave" class="notif-autosave" style="display: none;">
+            <div class="notif-autosave-teks" id="teks-notif-autosave"></div>
+            <button type="button" id="btn-tutup-notif" class="btn-close-kecil">✕</button>
+        </div>
+
         <!-- 4 Tab Utama: Komik, Novel (Bercabang: Light Novel & Novel Biasa), Buku Bacaan Biasa, dan Lagu / Soundtrack -->
         <div class="category-tabs">
             <button type="button" class="cat-btn active" id="tab-komik" data-kategori="Komik">📘 Komik</button>
@@ -49,6 +56,65 @@
                 <button class="filter-btn" id="filter-reading" data-filter="Sedang Dibaca">Reading</button>
                 <button class="filter-btn" id="filter-completed" data-filter="Tamat">Completed</button>
                 <button class="filter-btn" id="filter-plan" data-filter="Rencana Baca">Plan to Read</button>
+            </div>
+        </section>
+
+        <!-- PANEL AUTO-CATAT DARI SHINIGAMI (s1.shinigami.mx) -->
+        <section id="panel-shinigami" class="panel-tambah panel-shinigami" style="display: none;">
+            <div class="panel-header">
+                <div>
+                    <h2>⚡ Auto-Catat Bacaan dari Shinigami (s1.shinigami.mx)</h2>
+                    <p class="subjudul-panel-shinigami">Otomatis mencatat atau memperbarui chapter terakhir begitu kamu selesai membaca di Shinigami.</p>
+                </div>
+                <button type="button" id="btn-tutup-shinigami" class="btn-close-kecil">✕</button>
+            </div>
+
+            <!-- Metode 1: Paste Link Chapter Shinigami -->
+            <div class="shinigami-box">
+                <h3>1️⃣ Cara Instan: Tempel Link Chapter Shinigami yang Baru Selesai Dibaca</h3>
+                <p class="shinigami-desc">Salin link halaman chapter dari <code>https://s1.shinigami.mx/...</code> lalu tempel di bawah ini. Judul & nomor chapter akan terdeteksi otomatis!</p>
+                <form id="form-shinigami-url" class="form-grid" style="margin-top: 12px;">
+                    <div class="form-full">
+                        <label>Link Halaman Chapter Shinigami</label>
+                        <input type="url" id="input-url-shinigami" placeholder="Contoh: https://s1.shinigami.mx/series/solo-leveling/chapter-115/">
+                    </div>
+                    <div>
+                        <label>Judul Komik (Terdeteksi / Pilih dari Koleksi)</label>
+                        <input type="text" id="input-judul-shinigami" list="daftar-judul-komik-user" placeholder="Contoh: Solo Leveling" required>
+                        <datalist id="daftar-judul-komik-user"></datalist>
+                    </div>
+                    <div>
+                        <label>Chapter yang Selesai Dibaca</label>
+                        <input type="number" id="input-chapter-shinigami" placeholder="Contoh: 115" min="0" step="any" required>
+                    </div>
+                    <div class="form-full">
+                        <button type="submit" id="btn-simpan-shinigami" class="btn-simpan-komik">⚡ Catat Selesai Baca ke Koleksi</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Metode 2 & 3: Otomatis Saat Scroll & Bookmarklet 1-Klik -->
+            <div class="shinigami-methods-grid">
+                <div class="shinigami-box">
+                    <h3>2️⃣ Otomatis 100% Saat Selesai Scroll Baca</h3>
+                    <p class="shinigami-desc">
+                        Pasang script resmi HistorySaver di ekstensi <strong>Tampermonkey / Violentmonkey</strong> (PC atau browser HP seperti Kiwi/Firefox/Mise). Setiap kali kamu scroll sampai bawah halaman chapter di <code>s1.shinigami.mx</code>, chapter otomatis tercatat ke HistorySaver!
+                    </p>
+                    <div class="shinigami-btn-row">
+                        <a href="shinigami-autosave.user.js" target="_blank" class="btn-aksi-shinigami">📥 Pasang Script Otomatis (.user.js)</a>
+                    </div>
+                </div>
+
+                <div class="shinigami-box">
+                    <h3>3️⃣ Bookmarklet 1-Klik (Semua Browser HP & PC)</h3>
+                    <p class="shinigami-desc">
+                        Tanpa ekstensi! Di PC: tarik tombol ungu di bawah ke <strong>Bookmarks Bar</strong>. Di HP: klik <strong>Salin Kode Bookmark</strong>, buat bookmark baru di browser, lalu tempel kodenya di bagian URL. Saat selesai baca di Shinigami, klik bookmark tersebut!
+                    </p>
+                    <div class="shinigami-btn-row">
+                        <a id="link-bookmarklet-shinigami" href="#" class="bookmarklet-pill" title="Tarik tombol ini ke Bookmarks Bar">⚡ Catat ke HistorySaver</a>
+                        <button type="button" id="btn-salin-bookmarklet" class="btn-aksi-shinigami-outline">📋 Salin Kode Bookmark HP</button>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -79,7 +145,7 @@
                 </div>
                 <div id="wadah-chapter">
                     <label>Chapter Terakhir</label>
-                    <input type="number" id="chapter" placeholder="Contoh: 110" min="0" required>
+                    <input type="number" id="chapter" placeholder="Contoh: 110" min="0" step="any" required>
                 </div>
                 <div id="wadah-halaman-buku" class="rentang-halaman-grid" style="display: none;">
                     <div>
@@ -177,7 +243,7 @@
                 <!-- Untuk Komik, Light Novel & Novel Biasa (Chapter) -->
                 <div id="grup-edit-chapter" class="edit-field-group">
                     <label>Tambahan Chapter yang Sudah Dibaca</label>
-                    <input type="number" id="input-tambah-chapter" placeholder="Contoh: 5 (Ketik 0 jika tidak menambah)" value="0" min="0">
+                    <input type="number" id="input-tambah-chapter" placeholder="Contoh: 5 (Ketik 0 jika tidak menambah)" value="0" min="0" step="any">
                     <div class="info-kalkulasi-ch">
                         <span>Chapter saat ini: <strong id="teks-ch-lama">0</strong></span>
                         <span>➔</span>
