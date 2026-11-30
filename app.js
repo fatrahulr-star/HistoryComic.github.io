@@ -2314,6 +2314,9 @@ function setMoodDiaryPilihan(mood) {
     pilihanMoodDiary.forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-mood') === moodDiaryAktif);
     });
+    if (sedangMemutarBacksoundDiary) {
+        mulaiPutarBacksoundDiary();
+    }
 }
 
 pilihanMoodDiary.forEach((btn) => {
@@ -2329,6 +2332,9 @@ function resetFormDiary() {
     setMoodDiaryPilihan('😊 Senang');
     diarySedangDiedit = null;
     fotoDiarySaatIni = null;
+    audioFilePlayerDiary.src = '';
+    pauseBacksoundDiary(false);
+    if (barPlayerDiary) barPlayerDiary.style.display = 'none';
     if (previewFotoDiaryImg) previewFotoDiaryImg.src = '';
     if (previewFotoDiaryWadah) previewFotoDiaryWadah.style.display = 'none';
     if (btnSimpanDiary) btnSimpanDiary.textContent = '✨ Simpan Cerita Hari Ini';
@@ -2345,6 +2351,8 @@ function bukaRuangDiaryRahasia() {
     if (!diarySedangDiedit && inputTanggalDiary && !inputTanggalDiary.value) {
         inputTanggalDiary.value = dapatkanTanggalHariIniISO();
     }
+
+    perbaruiDatalistLaguDiary();
 
     const pinTersimpan = localStorage.getItem(dapatkanKeyPinDiary());
     modalDiaryRahasia.style.display = 'flex';
@@ -2364,6 +2372,7 @@ function bukaRuangDiaryRahasia() {
 
 function tutupRuangDiaryRahasia() {
     if (!modalDiaryRahasia) return;
+    pauseBacksoundDiary(false);
     modalDiaryRahasia.style.display = 'none';
     inputPinDiary.value = '';
     pesanErrorPin.textContent = '';
