@@ -1751,9 +1751,25 @@ body {
     }
 
     .form-grid,
-    .lagu-form-grid {
+    .lagu-form-grid,
+    .diary-form-top,
+    .diary-form-bottom {
         grid-template-columns: 1fr;
         gap: 12px;
+    }
+
+    .diary-container {
+        padding: 18px 14px;
+        border-radius: 16px;
+    }
+
+    .diary-filter-bar {
+        width: 100%;
+    }
+
+    .diary-filter-bar input {
+        flex: 1;
+        min-width: 0;
     }
 
     /* Ukuran font 16px mencegah browser HP melakukan zoom otomatis saat mengetik */
