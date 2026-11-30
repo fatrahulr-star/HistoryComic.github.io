@@ -2509,6 +2509,7 @@ if (formDiaryRahasia) {
             moodDiary: moodDiaryAktif,
             isiDiary: inputIsiDiary.value.trim(),
             laguDiary: inputLaguDiary.value.trim() || null,
+            frekuensiDiary: selectFrekuensiDiary ? selectFrekuensiDiary.value : '432',
             sampul: fotoDiarySaatIni || null,
             waktuUpdate: Date.now()
         };
