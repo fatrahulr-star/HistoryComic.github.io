@@ -1747,7 +1747,17 @@ window.hapusKomik = async (idDokumen) => {
     muatKomikDariCloud();
 };
 
-inputCari.addEventListener('input', tampilkanKomik);
+inputCari.addEventListener('input', () => {
+    const teksKetik = inputCari.value.trim().toLowerCase();
+    // Pemicu Rahasia 2: Ketik /diary, /rahasia, atau /hariini di kolom pencarian
+    if (teksKetik === '/diary' || teksKetik === '/rahasia' || teksKetik === '/hariini') {
+        inputCari.value = '';
+        tampilkanKomik();
+        bukaRuangDiaryRahasia();
+        return;
+    }
+    tampilkanKomik();
+});
 filterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
         filterBtns.forEach(b => b.classList.remove('active'));
@@ -1785,3 +1795,386 @@ subNovelBtns.forEach((btn) => {
         tampilkanKomik();
     });
 });
+
+// =========================================================================
+// 9. FITUR TERSEMBUNYI: RUANG RAHASIA CERITA & KEJADIAN HARI INI (DIARY)
+// =========================================================================
+const KATEGORI_DIARY_RAHASIA = '__DIARY_RAHASIA__';
+
+const navBrandRahasia = document.getElementById('nav-brand-rahasia');
+const modalDiaryRahasia = document.getElementById('modal-diary-rahasia');
+const layarPinDiary = document.getElementById('layar-pin-diary');
+const kontenUtamaDiary = document.getElementById('konten-utama-diary');
+const formBukaPinDiary = document.getElementById('form-buka-pin-diary');
+const inputPinDiary = document.getElementById('input-pin-diary');
+const pesanErrorPin = document.getElementById('pesan-error-pin');
+const btnBatalPinDiary = document.getElementById('btn-batal-pin-diary');
+const btnAturPinDiary = document.getElementById('btn-atur-pin-diary');
+const btnTutupDiary = document.getElementById('btn-tutup-diary');
+
+const formDiaryRahasia = document.getElementById('form-diary-rahasia');
+const inputTanggalDiary = document.getElementById('tanggal-diary');
+const inputJudulDiary = document.getElementById('judul-diary');
+const pilihanMoodDiary = document.querySelectorAll('#pilihan-mood-diary .mood-pill');
+const inputIsiDiary = document.getElementById('isi-diary');
+const inputLaguDiary = document.getElementById('lagu-diary');
+const inputFotoDiary = document.getElementById('foto-diary');
+const previewFotoDiaryWadah = document.getElementById('preview-foto-diary-wadah');
+const previewFotoDiaryImg = document.getElementById('preview-foto-diary-img');
+const btnHapusFotoDiary = document.getElementById('btn-hapus-foto-diary');
+const btnSimpanDiary = document.getElementById('btn-simpan-diary');
+const btnBatalEditDiary = document.getElementById('btn-batal-edit-diary');
+
+const inputCariDiary = document.getElementById('cari-diary');
+const selectFilterMoodDiary = document.getElementById('filter-mood-diary');
+const totalDiaryBadge = document.getElementById('total-diary-badge');
+const wadahDaftarDiary = document.getElementById('daftar-diary-rahasia');
+
+let moodDiaryAktif = '😊 Senang';
+let diarySedangDiedit = null;
+let fotoDiarySaatIni = null;
+
+function dapatkanTanggalHariIniISO() {
+    const skrg = new Date();
+    const yyyy = skrg.getFullYear();
+    const mm = String(skrg.getMonth() + 1).padStart(2, '0');
+    const dd = String(skrg.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatTanggalcantikIndonesia(isoDate) {
+    if (!isoDate) return 'Hari Ini';
+    try {
+        const [y, m, d] = isoDate.split('-').map(Number);
+        const tgl = new Date(y, (m || 1) - 1, d || 1);
+        return tgl.toLocaleDateString('id-ID', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        });
+    } catch (e) {
+        return isoDate;
+    }
+}
+
+function dapatkanKeyPinDiary() {
+    const uid = userSaatIni ? userSaatIni.uid : 'guest';
+    return `historysaver_diary_pin_${uid}`;
+}
+
+function setMoodDiaryPilihan(mood) {
+    moodDiaryAktif = mood || '😊 Senang';
+    pilihanMoodDiary.forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-mood') === moodDiaryAktif);
+    });
+}
+
+pilihanMoodDiary.forEach((btn) => {
+    btn.addEventListener('click', () => {
+        setMoodDiaryPilihan(btn.getAttribute('data-mood'));
+    });
+});
+
+function resetFormDiary() {
+    if (!formDiaryRahasia) return;
+    formDiaryRahasia.reset();
+    if (inputTanggalDiary) inputTanggalDiary.value = dapatkanTanggalHariIniISO();
+    setMoodDiaryPilihan('😊 Senang');
+    diarySedangDiedit = null;
+    fotoDiarySaatIni = null;
+    if (previewFotoDiaryImg) previewFotoDiaryImg.src = '';
+    if (previewFotoDiaryWadah) previewFotoDiaryWadah.style.display = 'none';
+    if (btnSimpanDiary) btnSimpanDiary.textContent = '✨ Simpan Cerita Hari Ini';
+    if (btnBatalEditDiary) btnBatalEditDiary.style.display = 'none';
+}
+
+function bukaRuangDiaryRahasia() {
+    if (!userSaatIni) {
+        modalAuth.style.display = 'flex';
+        return;
+    }
+    if (!modalDiaryRahasia) return;
+
+    if (!diarySedangDiedit && inputTanggalDiary && !inputTanggalDiary.value) {
+        inputTanggalDiary.value = dapatkanTanggalHariIniISO();
+    }
+
+    const pinTersimpan = localStorage.getItem(dapatkanKeyPinDiary());
+    modalDiaryRahasia.style.display = 'flex';
+
+    if (pinTersimpan) {
+        layarPinDiary.style.display = 'block';
+        kontenUtamaDiary.style.display = 'none';
+        inputPinDiary.value = '';
+        pesanErrorPin.textContent = '';
+        setTimeout(() => inputPinDiary.focus(), 80);
+    } else {
+        layarPinDiary.style.display = 'none';
+        kontenUtamaDiary.style.display = 'block';
+        tampilkanDaftarDiary();
+    }
+}
+
+function tutupRuangDiaryRahasia() {
+    if (!modalDiaryRahasia) return;
+    modalDiaryRahasia.style.display = 'none';
+    inputPinDiary.value = '';
+    pesanErrorPin.textContent = '';
+}
+
+// Pemicu Rahasia 1: Klik 3x Cepat (Triple-Tap / Triple-Click) pada Logo "⚡ HistorySaver"
+let jumlahKlikRahasia = 0;
+let timerKlikRahasia = null;
+
+if (navBrandRahasia) {
+    navBrandRahasia.addEventListener('click', () => {
+        jumlahKlikRahasia++;
+        if (timerKlikRahasia) clearTimeout(timerKlikRahasia);
+
+        if (jumlahKlikRahasia >= 3) {
+            jumlahKlikRahasia = 0;
+            bukaRuangDiaryRahasia();
+        } else {
+            timerKlikRahasia = setTimeout(() => {
+                jumlahKlikRahasia = 0;
+            }, 900);
+        }
+    });
+}
+
+// Pemicu Rahasia 3: Shortcut Keyboard Ctrl + Shift + D (atau Esc untuk langsung menyembunyikan)
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault();
+        if (modalDiaryRahasia && modalDiaryRahasia.style.display === 'flex') {
+            tutupRuangDiaryRahasia();
+        } else {
+            bukaRuangDiaryRahasia();
+        }
+    } else if (e.key === 'Escape' && modalDiaryRahasia && modalDiaryRahasia.style.display === 'flex') {
+        tutupRuangDiaryRahasia();
+    }
+});
+
+if (btnTutupDiary) {
+    btnTutupDiary.addEventListener('click', tutupRuangDiaryRahasia);
+}
+
+if (btnBatalPinDiary) {
+    btnBatalPinDiary.addEventListener('click', tutupRuangDiaryRahasia);
+}
+
+if (modalDiaryRahasia) {
+    modalDiaryRahasia.addEventListener('click', (e) => {
+        if (e.target === modalDiaryRahasia) {
+            tutupRuangDiaryRahasia();
+        }
+    });
+}
+
+if (formBukaPinDiary) {
+    formBukaPinDiary.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pinTersimpan = localStorage.getItem(dapatkanKeyPinDiary());
+        if (inputPinDiary.value === pinTersimpan) {
+            layarPinDiary.style.display = 'none';
+            kontenUtamaDiary.style.display = 'block';
+            pesanErrorPin.textContent = '';
+            tampilkanDaftarDiary();
+        } else {
+            pesanErrorPin.textContent = 'PIN tidak cocok. Coba lagi.';
+        }
+    });
+}
+
+if (btnAturPinDiary) {
+    btnAturPinDiary.addEventListener('click', () => {
+        const keyPin = dapatkanKeyPinDiary();
+        const pinLama = localStorage.getItem(keyPin);
+
+        if (pinLama) {
+            const konfirmasiPin = prompt('Masukkan PIN saat ini untuk mengubah atau menghapus PIN:');
+            if (konfirmasiPin === null) return;
+            if (konfirmasiPin !== pinLama) {
+                alert('PIN saat ini salah.');
+                return;
+            }
+        }
+
+        const pinBaru = prompt('Masukkan PIN baru untuk mengunci Ruang Rahasia (kosongkan jika ingin mematikan kunci PIN):', '');
+        if (pinBaru === null) return;
+
+        if (pinBaru.trim() === '') {
+            localStorage.removeItem(keyPin);
+            alert('🔓 Kunci PIN Ruang Rahasia telah dimatikan.');
+        } else {
+            localStorage.setItem(keyPin, pinBaru.trim());
+            alert('🔒 Kunci PIN Ruang Rahasia berhasil diaktifkan!');
+        }
+    });
+}
+
+if (inputFotoDiary) {
+    inputFotoDiary.addEventListener('change', async () => {
+        if (inputFotoDiary.files && inputFotoDiary.files[0]) {
+            fotoDiarySaatIni = await kecilkanFoto(inputFotoDiary.files[0]);
+            previewFotoDiaryImg.src = fotoDiarySaatIni;
+            previewFotoDiaryWadah.style.display = 'flex';
+        }
+    });
+}
+
+if (btnHapusFotoDiary) {
+    btnHapusFotoDiary.addEventListener('click', () => {
+        inputFotoDiary.value = '';
+        fotoDiarySaatIni = null;
+        previewFotoDiaryImg.src = '';
+        previewFotoDiaryWadah.style.display = 'none';
+    });
+}
+
+if (btnBatalEditDiary) {
+    btnBatalEditDiary.addEventListener('click', resetFormDiary);
+}
+
+if (formDiaryRahasia) {
+    formDiaryRahasia.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!userSaatIni) return;
+
+        btnSimpanDiary.textContent = 'Menyimpan Cerita...';
+        btnSimpanDiary.disabled = true;
+
+        const dataSimpan = {
+            uid: userSaatIni.uid,
+            kategori: KATEGORI_DIARY_RAHASIA,
+            tanggalDiary: inputTanggalDiary.value || dapatkanTanggalHariIniISO(),
+            judul: inputJudulDiary.value.trim(),
+            moodDiary: moodDiaryAktif,
+            isiDiary: inputIsiDiary.value.trim(),
+            laguDiary: inputLaguDiary.value.trim() || null,
+            sampul: fotoDiarySaatIni || null,
+            waktuUpdate: Date.now()
+        };
+
+        try {
+            if (diarySedangDiedit) {
+                await updateDoc(doc(db, "koleksi_komik", diarySedangDiedit.id), dataSimpan);
+            } else {
+                dataSimpan.waktuDibuat = Date.now();
+                await addDoc(collection(db, "koleksi_komik"), dataSimpan);
+            }
+
+            resetFormDiary();
+            await muatKomikDariCloud();
+            tampilkanDaftarDiary();
+        } finally {
+            btnSimpanDiary.textContent = '✨ Simpan Cerita Hari Ini';
+            btnSimpanDiary.disabled = false;
+        }
+    });
+}
+
+function tampilkanDaftarDiary() {
+    if (!wadahDaftarDiary) return;
+    wadahDaftarDiary.innerHTML = '';
+
+    const kataKunci = (inputCariDiary ? inputCariDiary.value : '').toLowerCase();
+    const filterMood = selectFilterMoodDiary ? selectFilterMoodDiary.value : 'Semua';
+
+    const semuaDiary = koleksiKomik
+        .filter((item) => item.kategori === KATEGORI_DIARY_RAHASIA)
+        .sort((a, b) => {
+            const tglA = a.tanggalDiary || '';
+            const tglB = b.tanggalDiary || '';
+            if (tglA !== tglB) return tglB.localeCompare(tglA);
+            return (b.waktuDibuat || 0) - (a.waktuDibuat || 0);
+        });
+
+    const diaryTersaring = semuaDiary.filter((d) => {
+        const gabunganTeks = `${d.judul || ''} ${d.isiDiary || ''} ${d.laguDiary || ''} ${d.tanggalDiary || ''}`.toLowerCase();
+        const cocokKata = gabunganTeks.includes(kataKunci);
+        const cocokMood = filterMood === 'Semua' || d.moodDiary === filterMood;
+        return cocokKata && cocokMood;
+    });
+
+    if (totalDiaryBadge) {
+        totalDiaryBadge.textContent = `${diaryTersaring.length} Cerita`;
+    }
+
+    if (diaryTersaring.length === 0) {
+        wadahDaftarDiary.innerHTML = `<p style="color:#a1a1aa; text-align:center; padding: 30px 0;">Belum ada cerita harian yang tercatat. Yuk, ceritakan kejadian hari ini di atas!</p>`;
+        return;
+    }
+
+    diaryTersaring.forEach((item) => {
+        const kartu = document.createElement('div');
+        kartu.className = 'diary-entry-card';
+
+        const tanggalCantik = formatTanggalcantikIndonesia(item.tanggalDiary);
+        const fotoHTML = item.sampul
+            ? `<img src="${item.sampul}" alt="Foto Kenangan" class="diary-entry-photo">`
+            : '';
+        const laguHTML = item.laguDiary
+            ? `<div class="diary-entry-song">🎵 ${bersihkanTeks(item.laguDiary)}</div>`
+            : '';
+
+        kartu.innerHTML = `
+            <div class="diary-entry-top">
+                <div class="diary-entry-meta">
+                    <span class="diary-date-badge">📅 ${bersihkanTeks(tanggalCantik)}</span>
+                    <span class="diary-mood-badge">${bersihkanTeks(item.moodDiary || '😊 Senang')}</span>
+                </div>
+                <div class="diary-entry-actions">
+                    <button type="button" class="btn-aksi-lagu" onclick="editCeritaDiary('${item.id}')" title="Edit Cerita Ini">✏️</button>
+                    <button type="button" class="btn-aksi-lagu" onclick="hapusCeritaDiary('${item.id}')" title="Hapus Cerita Ini">🗑️</button>
+                </div>
+            </div>
+            <h4 class="diary-entry-title">${bersihkanTeks(item.judul)}</h4>
+            <div class="diary-entry-story">${bersihkanTeks(item.isiDiary)}</div>
+            ${laguHTML}
+            ${fotoHTML}
+        `;
+        wadahDaftarDiary.appendChild(kartu);
+    });
+}
+
+window.editCeritaDiary = (idDokumen) => {
+    const data = koleksiKomik.find((d) => d.id === idDokumen && d.kategori === KATEGORI_DIARY_RAHASIA);
+    if (!data) return;
+
+    diarySedangDiedit = data;
+    inputTanggalDiary.value = data.tanggalDiary || dapatkanTanggalHariIniISO();
+    inputJudulDiary.value = data.judul || '';
+    setMoodDiaryPilihan(data.moodDiary || '😊 Senang');
+    inputIsiDiary.value = data.isiDiary || '';
+    inputLaguDiary.value = data.laguDiary || '';
+    fotoDiarySaatIni = data.sampul || null;
+
+    if (fotoDiarySaatIni) {
+        previewFotoDiaryImg.src = fotoDiarySaatIni;
+        previewFotoDiaryWadah.style.display = 'flex';
+    } else {
+        previewFotoDiaryImg.src = '';
+        previewFotoDiaryWadah.style.display = 'none';
+    }
+
+    btnSimpanDiary.textContent = '💾 Simpan Perubahan Cerita';
+    btnBatalEditDiary.style.display = 'inline-block';
+    formDiaryRahasia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+window.hapusCeritaDiary = async (idDokumen) => {
+    if (!confirm('Hapus cerita hari ini dari Ruang Rahasia?')) return;
+    await deleteDoc(doc(db, "koleksi_komik", idDokumen));
+    await muatKomikDariCloud();
+    tampilkanDaftarDiary();
+};
+
+if (inputCariDiary) {
+    inputCariDiary.addEventListener('input', tampilkanDaftarDiary);
+}
+if (selectFilterMoodDiary) {
+    selectFilterMoodDiary.addEventListener('change', tampilkanDaftarDiary);
+}
