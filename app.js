@@ -1818,6 +1818,17 @@ const inputJudulDiary = document.getElementById('judul-diary');
 const pilihanMoodDiary = document.querySelectorAll('#pilihan-mood-diary .mood-pill');
 const inputIsiDiary = document.getElementById('isi-diary');
 const inputLaguDiary = document.getElementById('lagu-diary');
+const datalistLaguKoleksiDiary = document.getElementById('daftar-lagu-koleksi-diary');
+const selectFrekuensiDiary = document.getElementById('frekuensi-backsound-diary');
+const barPlayerDiary = document.getElementById('bar-player-diary');
+const ikonGelombangDiary = document.getElementById('ikon-gelombang-diary');
+const judulPlayerDiary = document.getElementById('judul-player-diary');
+const subPlayerDiary = document.getElementById('sub-player-diary');
+const btnTogglePlayDiary = document.getElementById('btn-toggle-play-diary');
+const sliderVolumeDiary = document.getElementById('volume-backsound-diary');
+const btnPilihFileAudioDiary = document.getElementById('btn-pilih-file-audio-diary');
+const inputFileAudioDiary = document.getElementById('input-file-audio-diary');
+const wadahEmbedAudioDiary = document.getElementById('wadah-embed-audio-diary');
 const inputFotoDiary = document.getElementById('foto-diary');
 const previewFotoDiaryWadah = document.getElementById('preview-foto-diary-wadah');
 const previewFotoDiaryImg = document.getElementById('preview-foto-diary-img');
@@ -1833,6 +1844,441 @@ const wadahDaftarDiary = document.getElementById('daftar-diary-rahasia');
 let moodDiaryAktif = '😊 Senang';
 let diarySedangDiedit = null;
 let fotoDiarySaatIni = null;
+
+// =========================================================================
+// 9A. AUTO-CAPITALIZE SETELAH TANDA "." DAN "ENTER" DI RUANG TERSEMBUNYI
+// =========================================================================
+function otomatisHurufBesarDiary(elemen) {
+    if (!elemen) return;
+    const teksLama = elemen.value;
+    if (!teksLama) return;
+
+    const posAwal = elemen.selectionStart;
+    const posAkhir = elemen.selectionEnd;
+
+    const teksBaru = teksLama
+        // 1. Huruf pertama di awal kalimat utama
+        .replace(/^(\s*)([a-z])/g, (m, spasi, huruf) => spasi + huruf.toUpperCase())
+        // 2. Huruf pertama setelah menekan Enter (baris baru)
+        .replace(/(\n\s*)([a-z])/g, (m, prefix, huruf) => prefix + huruf.toUpperCase())
+        // 3. Huruf pertama setelah tanda titik diikuti spasi (". a" -> ". A")
+        .replace(/(\.\s+)([a-z])/g, (m, prefix, huruf) => prefix + huruf.toUpperCase())
+        // 4. Huruf pertama langsung setelah tanda titik (".a" -> ".A"), kecuali jika sedang mengetik link URL
+        .replace(/(\.)([a-z])/g, (m, titik, huruf, offset, str) => {
+            const sebelum = str.slice(Math.max(0, offset - 15), offset).toLowerCase();
+            if (/(https?:\/\/\S*|www\.\S*|[a-z0-9-]+\.(com|id|mx|net|org|io|co))$/i.test(sebelum)) {
+                return m;
+            }
+            return titik + huruf.toUpperCase();
+        });
+
+    if (teksBaru !== teksLama) {
+        elemen.value = teksBaru;
+        if (typeof posAwal === 'number' && typeof posAkhir === 'number') {
+            elemen.setSelectionRange(posAwal, posAkhir);
+        }
+    }
+}
+
+if (inputIsiDiary) {
+    inputIsiDiary.addEventListener('input', () => otomatisHurufBesarDiary(inputIsiDiary));
+}
+if (inputJudulDiary) {
+    inputJudulDiary.addEventListener('input', () => otomatisHurufBesarDiary(inputJudulDiary));
+}
+
+// =========================================================================
+// 9B. MESIN PEMUTAR BACKSOUND OTOMATIS & FREKUENSI EMOSI (WEB AUDIO + MP3)
+// =========================================================================
+let audioCtxDiary = null;
+let masterGainDiary = null;
+let padOscillatorsDiary = [];
+let timerArpeggioDiary = null;
+let rainNoiseNodeDiary = null;
+let audioFilePlayerDiary = new Audio();
+audioFilePlayerDiary.loop = true;
+let sedangMemutarBacksoundDiary = false;
+let backsoundDiPauseManual = false;
+let indeksNadaArpeggio = 0;
+
+function perbaruiDatalistLaguDiary() {
+    if (!datalistLaguKoleksiDiary) return;
+    const presetEmosi = [
+        '🌌 Backsound Nostalgia Malam (432 Hz Deep Emotion)',
+        '🌧️ Rintik Hujan & Piano Melankolis (396 Hz Sad & Calm)',
+        '✨ Alunan Syukur & Ketenangan Hati (528 Hz Healing)',
+        '💜 Kenangan Hangat Hari Ini (639 Hz Heart Resonance)'
+    ];
+    const laguKoleksi = koleksiKomik
+        .filter((k) => normalisasiKategori(k.kategori) === 'Lagu / Soundtrack')
+        .map((k) => k.artisLagu ? `${k.judul} - ${k.artisLagu}` : k.judul);
+
+    const gabungan = [...new Set([...presetEmosi, ...laguKoleksi])];
+    datalistLaguKoleksiDiary.innerHTML = gabungan
+        .map((judul) => `<option value="${bersihkanTeks(judul)}"></option>`)
+        .join('');
+}
+
+function dapatkanKonfigurasiFrekuensiEmosi() {
+    const pilFrek = selectFrekuensiDiary ? Number(selectFrekuensiDiary.value) : 432;
+    const teksLagu = (inputLaguDiary ? inputLaguDiary.value : '').toLowerCase();
+
+    // Sesuaikan nuansa kord & frekuensi dengan pilihan frekuensi atau mood/judul backsound
+    if (pilFrek === 396 || /sedih|hujan|galau|lelah|rain|sad|cry|rindu/.test(teksLagu) || moodDiaryAktif.includes('Sedih') || moodDiaryAktif.includes('Lelah')) {
+        return {
+            baseHz: 198, // Sub-harmonic dari 396 Hz
+            binauralOffset: 3.5, // Gelombang Theta (3.5 Hz) untuk pelepasan emosi mendalam
+            labelFrek: '396 Hz • Melancholy Piano & Rain Resonance',
+            pakaiHujanLembut: true,
+            nadaArpeggio: [198.0, 237.6, 297.0, 356.4, 396.0, 356.4, 297.0, 264.0]
+        };
+    }
+    if (pilFrek === 528 || /syukur|tenang|senang|bahagia|peace|happy|pagi/.test(teksLagu) || moodDiaryAktif.includes('Senang')) {
+        return {
+            baseHz: 264, // Sub-harmonic dari 528 Hz
+            binauralOffset: 4.5,
+            labelFrek: '528 Hz • Warm Peace & Gratitude Frequency',
+            pakaiHujanLembut: false,
+            nadaArpeggio: [264.0, 330.0, 396.0, 495.0, 528.0, 495.0, 396.0, 330.0]
+        };
+    }
+    if (pilFrek === 639) {
+        return {
+            baseHz: 213, // Sub-harmonic dari 639 Hz
+            binauralOffset: 4.0,
+            labelFrek: '639 Hz • Heart & Memory Resonance',
+            pakaiHujanLembut: false,
+            nadaArpeggio: [213.0, 266.25, 319.5, 399.3, 426.0, 399.3, 319.5, 266.25]
+        };
+    }
+    // Default 432 Hz Deep Emotional & Nostalgia
+    return {
+        baseHz: 216, // Sub-harmonic dari 432 Hz (A4 = 432 Hz)
+        binauralOffset: 4.0, // Theta-Alpha border (membuat perasaan tenang & hanyut dalam cerita)
+        labelFrek: '432 Hz • Deep Emotional & Nostalgia Resonance',
+        pakaiHujanLembut: moodDiaryAktif.includes('Tenang'),
+        nadaArpeggio: [216.0, 256.87, 324.0, 385.3, 432.0, 385.3, 324.0, 288.0]
+    };
+}
+
+function bersihkanNodeAudioSintesis() {
+    if (timerArpeggioDiary) {
+        clearInterval(timerArpeggioDiary);
+        timerArpeggioDiary = null;
+    }
+    padOscillatorsDiary.forEach((osc) => {
+        try {
+            osc.stop();
+            osc.disconnect();
+        } catch (e) {
+            // Abaikan
+        }
+    });
+    padOscillatorsDiary = [];
+
+    if (rainNoiseNodeDiary) {
+        try {
+            rainNoiseNodeDiary.stop();
+            rainNoiseNodeDiary.disconnect();
+        } catch (e) {
+            // Abaikan
+        }
+        rainNoiseNodeDiary = null;
+    }
+}
+
+function mainkanDentinganPianoEmosi(konfig) {
+    if (!audioCtxDiary || !masterGainDiary || !sedangMemutarBacksoundDiary) return;
+    const now = audioCtxDiary.currentTime;
+    const daftarNada = konfig.nadaArpeggio;
+    const freqNada = daftarNada[indeksNadaArpeggio % daftarNada.length];
+    indeksNadaArpeggio++;
+
+    const osc = audioCtxDiary.createOscillator();
+    const oscHarmonik = audioCtxDiary.createOscillator();
+    const gainNada = audioCtxDiary.createGain();
+    const filter = audioCtxDiary.createBiquadFilter();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freqNada, now);
+
+    oscHarmonik.type = 'triangle';
+    oscHarmonik.frequency.setValueAtTime(freqNada * 2, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(950, now);
+
+    // Envelope lembut seperti dentingan piano/rhodes hangat yang menyentuh perasaan
+    gainNada.gain.setValueAtTime(0.0001, now);
+    gainNada.gain.linearRampToValueAtTime(0.16, now + 0.35);
+    gainNada.gain.exponentialRampToValueAtTime(0.0008, now + 3.6);
+
+    const gainHarmonik = audioCtxDiary.createGain();
+    gainHarmonik.gain.setValueAtTime(0.03, now);
+
+    osc.connect(filter);
+    oscHarmonik.connect(gainHarmonik);
+    gainHarmonik.connect(filter);
+    filter.connect(gainNada);
+    gainNada.connect(masterGainDiary);
+
+    osc.start(now);
+    oscHarmonik.start(now);
+    osc.stop(now + 3.7);
+    oscHarmonik.stop(now + 3.7);
+}
+
+function buatSuaraHujanLembut() {
+    if (!audioCtxDiary || !masterGainDiary) return;
+    const bufferSize = audioCtxDiary.sampleRate * 2;
+    const buffer = audioCtxDiary.createBuffer(1, bufferSize, audioCtxDiary.sampleRate);
+    const output = buffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+
+    for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        b3 = 0.850 * b3 + white * 0.055;
+        output[i] = (b0 + b1 + b2 + b3) * 0.12;
+    }
+
+    const whiteNoise = audioCtxDiary.createBufferSource();
+    whiteNoise.buffer = buffer;
+    whiteNoise.loop = true;
+
+    const filter = audioCtxDiary.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(620, audioCtxDiary.currentTime);
+
+    const gainRain = audioCtxDiary.createGain();
+    gainRain.gain.setValueAtTime(0.14, audioCtxDiary.currentTime);
+
+    whiteNoise.connect(filter);
+    filter.connect(gainRain);
+    gainRain.connect(masterGainDiary);
+    whiteNoise.start(0);
+    rainNoiseNodeDiary = whiteNoise;
+}
+
+function perbaruiTampilanPlayerDiary(namaBacksound, konfig) {
+    if (!barPlayerDiary) return;
+    barPlayerDiary.style.display = 'flex';
+    const judulTampil = namaBacksound || 'Alunan Frekuensi Emosi';
+    if (judulPlayerDiary) {
+        judulPlayerDiary.textContent = `🎵 ${judulTampil}`;
+    }
+    if (subPlayerDiary) {
+        subPlayerDiary.textContent = sedangMemutarBacksoundDiary
+            ? `Memutar otomatis (${konfig.labelFrek})`
+            : '⏸️ Backsound sedang di-pause';
+    }
+    if (btnTogglePlayDiary) {
+        if (sedangMemutarBacksoundDiary) {
+            btnTogglePlayDiary.textContent = '⏸️ Pause';
+            btnTogglePlayDiary.classList.remove('sedang-pause');
+        } else {
+            btnTogglePlayDiary.textContent = '▶️ Putar';
+            btnTogglePlayDiary.classList.add('sedang-pause');
+        }
+    }
+    if (ikonGelombangDiary) {
+        ikonGelombangDiary.classList.toggle('paused', !sedangMemutarBacksoundDiary);
+    }
+}
+
+function mulaiPutarBacksoundDiary(namaBacksoundInput = '') {
+    const namaBacksound = (namaBacksoundInput || (inputLaguDiary ? inputLaguDiary.value.trim() : '')).trim();
+    if (!namaBacksound && !audioFilePlayerDiary.src) return;
+
+    const konfig = dapatkanKonfigurasiFrekuensiEmosi();
+
+    if (!audioCtxDiary) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+            audioCtxDiary = new AudioContextClass();
+            masterGainDiary = audioCtxDiary.createGain();
+            masterGainDiary.connect(audioCtxDiary.destination);
+        }
+    }
+
+    if (audioCtxDiary && audioCtxDiary.state === 'suspended') {
+        audioCtxDiary.resume();
+    }
+
+    bersihkanNodeAudioSintesis();
+    sedangMemutarBacksoundDiary = true;
+    backsoundDiPauseManual = false;
+
+    const nilaiVol = sliderVolumeDiary ? (Number(sliderVolumeDiary.value) / 100) : 0.55;
+    if (masterGainDiary && audioCtxDiary) {
+        masterGainDiary.gain.setValueAtTime(Math.max(0.01, nilaiVol * 0.45), audioCtxDiary.currentTime);
+    }
+
+    // Jika pengguna memilih file MP3 lokal atau menempelkan link file audio langsung (.mp3/.ogg/.wav)
+    if (audioFilePlayerDiary.src) {
+        audioFilePlayerDiary.volume = nilaiVol;
+        audioFilePlayerDiary.play().catch(() => {});
+    } else if (/^https?:\/\/.+\.(mp3|ogg|wav|m4a)(\?.*)?$/i.test(namaBacksound)) {
+        audioFilePlayerDiary.src = namaBacksound;
+        audioFilePlayerDiary.volume = nilaiVol;
+        audioFilePlayerDiary.play().catch(() => {});
+    }
+
+    // Cek apakah backsound merujuk ke link YouTube (atau cocok dengan lagu di koleksi yang punya link YouTube)
+    let urlYoutubeBacksound = '';
+    if (ekstrakIdVideoYouTube(namaBacksound)) {
+        urlYoutubeBacksound = namaBacksound;
+    } else {
+        const laguCocok = koleksiKomik.find((k) => {
+            if (normalisasiKategori(k.kategori) !== 'Lagu / Soundtrack' || !k.linkLagu) return false;
+            return namaBacksound.toLowerCase().includes((k.judul || '').toLowerCase());
+        });
+        if (laguCocok && ekstrakIdVideoYouTube(laguCocok.linkLagu)) {
+            urlYoutubeBacksound = laguCocok.linkLagu;
+        }
+    }
+
+    if (wadahEmbedAudioDiary) {
+        const ytId = ekstrakIdVideoYouTube(urlYoutubeBacksound);
+        if (ytId) {
+            wadahEmbedAudioDiary.style.display = 'block';
+            wadahEmbedAudioDiary.innerHTML = `<iframe width="100%" height="68" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}" title="Backsound YouTube" frameborder="0" allow="autoplay; encrypted-media" style="border-radius:10px;"></iframe>`;
+        } else {
+            wadahEmbedAudioDiary.style.display = 'none';
+            wadahEmbedAudioDiary.innerHTML = '';
+        }
+    }
+
+    // Jalankan lapisan frekuensi emosional (Ambient Pad + Binaural Warmth + Dentingan Piano Emosi)
+    if (audioCtxDiary && masterGainDiary) {
+        const now = audioCtxDiary.currentTime;
+        const frekKiri = konfig.baseHz;
+        const frekKanan = konfig.baseHz + konfig.binauralOffset;
+
+        const osc1 = audioCtxDiary.createOscillator();
+        const osc2 = audioCtxDiary.createOscillator();
+        const gainPad = audioCtxDiary.createGain();
+        const filterPad = audioCtxDiary.createBiquadFilter();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(frekKiri, now);
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(frekKanan, now);
+
+        filterPad.type = 'lowpass';
+        filterPad.frequency.setValueAtTime(420, now);
+
+        gainPad.gain.setValueAtTime(0.001, now);
+        gainPad.gain.linearRampToValueAtTime(0.18, now + 1.5);
+
+        osc1.connect(filterPad);
+        osc2.connect(filterPad);
+        filterPad.connect(gainPad);
+        gainPad.connect(masterGainDiary);
+
+        osc1.start(now);
+        osc2.start(now);
+        padOscillatorsDiary.push(osc1, osc2);
+
+        if (konfig.pakaiHujanLembut) {
+            buatSuaraHujanLembut();
+        }
+
+        mainkanDentinganPianoEmosi(konfig);
+        timerArpeggioDiary = setInterval(() => {
+            mainkanDentinganPianoEmosi(konfig);
+        }, 2800);
+    }
+
+    perbaruiTampilanPlayerDiary(namaBacksound, konfig);
+}
+
+function pauseBacksoundDiary(manual = true) {
+    sedangMemutarBacksoundDiary = false;
+    if (manual) backsoundDiPauseManual = true;
+
+    bersihkanNodeAudioSintesis();
+    try {
+        audioFilePlayerDiary.pause();
+    } catch (e) {
+        // Abaikan
+    }
+    if (wadahEmbedAudioDiary) {
+        wadahEmbedAudioDiary.innerHTML = '';
+        wadahEmbedAudioDiary.style.display = 'none';
+    }
+
+    const konfig = dapatkanKonfigurasiFrekuensiEmosi();
+    const namaBacksound = inputLaguDiary ? inputLaguDiary.value.trim() : '';
+    perbaruiTampilanPlayerDiary(namaBacksound, konfig);
+}
+
+if (btnTogglePlayDiary) {
+    btnTogglePlayDiary.addEventListener('click', () => {
+        if (sedangMemutarBacksoundDiary) {
+            pauseBacksoundDiary(true);
+        } else {
+            if (inputLaguDiary && !inputLaguDiary.value.trim()) {
+                inputLaguDiary.value = '🌌 Alunan Frekuensi Emosi (432 Hz)';
+            }
+            mulaiPutarBacksoundDiary();
+        }
+    });
+}
+
+if (sliderVolumeDiary) {
+    sliderVolumeDiary.addEventListener('input', () => {
+        const nilaiVol = Number(sliderVolumeDiary.value) / 100;
+        if (masterGainDiary && audioCtxDiary) {
+            masterGainDiary.gain.setValueAtTime(Math.max(0.001, nilaiVol * 0.45), audioCtxDiary.currentTime);
+        }
+        audioFilePlayerDiary.volume = nilaiVol;
+    });
+}
+
+let timerAutoPlayInputLagu = null;
+if (inputLaguDiary) {
+    inputLaguDiary.addEventListener('input', () => {
+        if (timerAutoPlayInputLagu) clearTimeout(timerAutoPlayInputLagu);
+        const teks = inputLaguDiary.value.trim();
+        if (!teks) {
+            pauseBacksoundDiary(false);
+            if (barPlayerDiary) barPlayerDiary.style.display = 'none';
+            return;
+        }
+        // Otomatis putar begitu backsound ditambahkan/diketik!
+        timerAutoPlayInputLagu = setTimeout(() => {
+            mulaiPutarBacksoundDiary(teks);
+        }, 420);
+    });
+}
+
+if (selectFrekuensiDiary) {
+    selectFrekuensiDiary.addEventListener('change', () => {
+        if (inputLaguDiary && !inputLaguDiary.value.trim()) {
+            const labelPilihan = selectFrekuensiDiary.options[selectFrekuensiDiary.selectedIndex].text;
+            inputLaguDiary.value = labelPilihan;
+        }
+        mulaiPutarBacksoundDiary();
+    });
+}
+
+if (btnPilihFileAudioDiary && inputFileAudioDiary) {
+    btnPilihFileAudioDiary.addEventListener('click', () => inputFileAudioDiary.click());
+    inputFileAudioDiary.addEventListener('change', () => {
+        if (inputFileAudioDiary.files && inputFileAudioDiary.files[0]) {
+            const file = inputFileAudioDiary.files[0];
+            audioFilePlayerDiary.src = URL.createObjectURL(file);
+            if (inputLaguDiary && !inputLaguDiary.value.trim()) {
+                inputLaguDiary.value = file.name.replace(/\.[^/.]+$/, '');
+            }
+            mulaiPutarBacksoundDiary(inputLaguDiary.value);
+        }
+    });
+}
 
 function dapatkanTanggalHariIniISO() {
     const skrg = new Date();
