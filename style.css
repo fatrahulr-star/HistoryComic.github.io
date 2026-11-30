@@ -1445,6 +1445,7 @@ body {
 }
 
 .diary-form-card input,
+.diary-form-card select,
 .diary-form-card textarea {
     width: 100%;
     background: #12121b;
@@ -1464,8 +1465,162 @@ body {
 }
 
 .diary-form-card input:focus,
+.diary-form-card select:focus,
 .diary-form-card textarea:focus {
     border-color: #a78bfa;
+}
+
+.hint-autocap {
+    font-size: 11px;
+    color: #a78bfa;
+    font-weight: 500;
+    margin-left: 6px;
+}
+
+.diary-photo-row {
+    margin-bottom: 14px;
+}
+
+/* Bar Pemutar Backsound Frekuensi Emosional + Tombol Pause */
+.bar-player-diary {
+    background: linear-gradient(135deg, rgba(108, 71, 255, 0.18), rgba(236, 72, 153, 0.12));
+    border: 1px solid rgba(167, 139, 250, 0.45);
+    border-radius: 12px;
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    animation: munculCabang 0.25s ease;
+}
+
+.player-diary-kiri {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    flex: 1;
+    min-width: 180px;
+}
+
+.gelombang-audio-aktif {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(108, 71, 255, 0.3);
+    border: 1px solid #8b5cf6;
+    color: #e9d5ff;
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 1px;
+    animation: denyutEmosi 1.6s infinite ease-in-out;
+}
+
+.gelombang-audio-aktif.paused {
+    animation: none;
+    opacity: 0.55;
+    background: #232332;
+    border-color: #3f3f56;
+}
+
+@keyframes denyutEmosi {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.45);
+    }
+    50% {
+        transform: scale(1.07);
+        box-shadow: 0 0 14px 3px rgba(236, 72, 153, 0.35);
+    }
+}
+
+.player-diary-teks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.player-diary-teks strong {
+    font-size: 13px;
+    color: #ffffff;
+}
+
+.player-diary-teks span {
+    font-size: 11px;
+    color: #c4b5fd;
+}
+
+.player-diary-kanan {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-pause-diary {
+    background: #6c47ff;
+    color: #ffffff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+    white-space: nowrap;
+}
+
+.btn-pause-diary.sedang-pause {
+    background: #10b981;
+}
+
+.btn-pause-diary:hover {
+    opacity: 0.92;
+}
+
+.kontrol-volume-diary {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    background: rgba(18, 18, 27, 0.75);
+    border: 1px solid #323248;
+    padding: 5px 10px;
+    border-radius: 9px;
+    margin-bottom: 0 !important;
+}
+
+.kontrol-volume-diary input[type="range"] {
+    width: 72px;
+    padding: 0;
+    accent-color: #a78bfa;
+    cursor: pointer;
+}
+
+.btn-file-audio-diary {
+    background: #222232;
+    color: #d4d4d8;
+    border: 1px solid #383850;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-file-audio-diary:hover {
+    border-color: #a78bfa;
+    color: #ffffff;
+}
+
+.wadah-embed-audio-diary {
+    margin-bottom: 12px;
+    border-radius: 10px;
+    overflow: hidden;
 }
 
 .diary-mood-section {
