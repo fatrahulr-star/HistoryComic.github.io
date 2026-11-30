@@ -367,7 +367,7 @@
                         </div>
                         <div>
                             <label for="judul-diary">✨ Highlight / Judul Hari Ini</label>
-                            <input type="text" id="judul-diary" placeholder="Contoh: Hari yang penuh kejutan / Kejadian tadi sore..." required>
+                            <input type="text" id="judul-diary" autocapitalize="sentences" placeholder="Contoh: Hari yang penuh kejutan / Kejadian tadi sore..." required>
                         </div>
                     </div>
 
@@ -385,19 +385,52 @@
                     </div>
 
                     <div class="diary-story-section">
-                        <label for="isi-diary">📖 Ceritakan Apa Saja yang Terjadi Hari Ini</label>
-                        <textarea id="isi-diary" rows="5" placeholder="Ceritakan dengan bebas apa saja yang terjadi hari ini... Hal yang membuatmu senang, kejadian lucu, masalah yang kamu hadapi, atau hal kecil yang ingin kamu kenang." required></textarea>
+                        <label for="isi-diary">📖 Ceritakan Apa Saja yang Terjadi Hari Ini <span class="hint-autocap">(Otomatis Huruf Besar setelah "." dan "Enter")</span></label>
+                        <textarea id="isi-diary" rows="5" autocapitalize="sentences" placeholder="Ceritakan dengan bebas apa saja yang terjadi hari ini... Hal yang membuatmu senang, kejadian lucu, masalah yang kamu hadapi, atau hal kecil yang ingin kamu kenang." required></textarea>
                     </div>
 
                     <div class="diary-form-bottom">
                         <div>
-                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (Opsional)</label>
-                            <input type="text" id="lagu-diary" placeholder="Contoh: Sparkle - Radwimps / Hujan Sore">
+                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (Otomatis Diputar)</label>
+                            <input type="text" id="lagu-diary" list="daftar-lagu-koleksi-diary" placeholder="Ketik judul / pilih backsound / tempel link audio...">
+                            <datalist id="daftar-lagu-koleksi-diary"></datalist>
                         </div>
                         <div>
-                            <label for="foto-diary">📷 Foto Momen Hari Ini (Opsional)</label>
-                            <input type="file" id="foto-diary" accept="image/*">
+                            <label for="frekuensi-backsound-diary">🌊 Frekuensi Emosi Backsound</label>
+                            <select id="frekuensi-backsound-diary">
+                                <option value="432">🌌 432 Hz • Deep Emotional & Nostalgia (Sesuai Mood)</option>
+                                <option value="396">🌧️ 396 Hz • Melancholy Piano & Rintik Hujan (Menyentuh Hati)</option>
+                                <option value="528">✨ 528 Hz • Warm Peace & Healing (Tenang & Bersyukur)</option>
+                                <option value="639">💜 639 Hz • Heart & Memory Resonance (Kenangan Mendalam)</option>
+                            </select>
                         </div>
+                    </div>
+
+                    <!-- Pemutar Backsound Frekuensi Emosional Otomatis + Tombol Pause -->
+                    <div id="bar-player-diary" class="bar-player-diary" style="display: none;">
+                        <div class="player-diary-kiri">
+                            <span id="ikon-gelombang-diary" class="gelombang-audio-aktif">ılılı</span>
+                            <div class="player-diary-teks">
+                                <strong id="judul-player-diary">Alunan Frekuensi Emosi (432 Hz)</strong>
+                                <span id="sub-player-diary">Memutar frekuensi ambient yang membawa suasana hati...</span>
+                            </div>
+                        </div>
+                        <div class="player-diary-kanan">
+                            <button type="button" id="btn-toggle-play-diary" class="btn-pause-diary" title="Pause / Putar Backsound">⏸️ Pause</button>
+                            <label class="kontrol-volume-diary" title="Atur Volume Frekuensi Backsound">
+                                <span>🔉</span>
+                                <input type="range" id="volume-backsound-diary" min="0" max="100" value="55">
+                            </label>
+                            <button type="button" id="btn-pilih-file-audio-diary" class="btn-file-audio-diary" title="Gunakan File Musik MP3 dari Perangkat (Opsional)">📂 File MP3</button>
+                            <input type="file" id="input-file-audio-diary" accept="audio/*" style="display: none;">
+                        </div>
+                    </div>
+                    <!-- Wadah Tersembunyi untuk Embed Audio Eksternal jika Pengguna Menempel Link -->
+                    <div id="wadah-embed-audio-diary" class="wadah-embed-audio-diary" style="display: none;"></div>
+
+                    <div class="diary-photo-row">
+                        <label for="foto-diary">📷 Foto Momen Hari Ini (Opsional)</label>
+                        <input type="file" id="foto-diary" accept="image/*">
                     </div>
 
                     <div id="preview-foto-diary-wadah" class="preview-sampul-wadah" style="display: none; margin-bottom: 14px;">
