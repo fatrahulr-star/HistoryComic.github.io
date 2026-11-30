@@ -2572,8 +2572,9 @@ function tampilkanDaftarDiary() {
         const fotoHTML = item.sampul
             ? `<img src="${item.sampul}" alt="Foto Kenangan" class="diary-entry-photo">`
             : '';
+        const frekLabel = item.frekuensiDiary ? `${item.frekuensiDiary} Hz` : '432 Hz';
         const laguHTML = item.laguDiary
-            ? `<div class="diary-entry-song">🎵 ${bersihkanTeks(item.laguDiary)}</div>`
+            ? `<button type="button" class="diary-entry-song" onclick="putarBacksoundRiwayatDiary('${item.id}')" style="cursor:pointer;" title="Klik untuk Memutar / Pause Backsound Cerita Ini">🎵 ${bersihkanTeks(item.laguDiary)} (${frekLabel}) • ▶️/⏸️</button>`
             : '';
 
         kartu.innerHTML = `
