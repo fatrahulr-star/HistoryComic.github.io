@@ -2597,6 +2597,23 @@ function tampilkanDaftarDiary() {
     });
 }
 
+window.putarBacksoundRiwayatDiary = (idDokumen) => {
+    const data = koleksiKomik.find((d) => d.id === idDokumen && d.kategori === KATEGORI_DIARY_RAHASIA);
+    if (!data || !data.laguDiary) return;
+
+    if (sedangMemutarBacksoundDiary && inputLaguDiary && inputLaguDiary.value === data.laguDiary) {
+        pauseBacksoundDiary(true);
+        return;
+    }
+
+    if (inputLaguDiary) inputLaguDiary.value = data.laguDiary;
+    if (selectFrekuensiDiary && data.frekuensiDiary) {
+        selectFrekuensiDiary.value = data.frekuensiDiary;
+    }
+    setMoodDiaryPilihan(data.moodDiary || '😊 Senang');
+    mulaiPutarBacksoundDiary(data.laguDiary);
+};
+
 window.editCeritaDiary = (idDokumen) => {
     const data = koleksiKomik.find((d) => d.id === idDokumen && d.kategori === KATEGORI_DIARY_RAHASIA);
     if (!data) return;
@@ -2607,6 +2624,12 @@ window.editCeritaDiary = (idDokumen) => {
     setMoodDiaryPilihan(data.moodDiary || '😊 Senang');
     inputIsiDiary.value = data.isiDiary || '';
     inputLaguDiary.value = data.laguDiary || '';
+    if (selectFrekuensiDiary && data.frekuensiDiary) {
+        selectFrekuensiDiary.value = data.frekuensiDiary;
+    }
+    if (data.laguDiary) {
+        mulaiPutarBacksoundDiary(data.laguDiary);
+    }
     fotoDiarySaatIni = data.sampul || null;
 
     if (fotoDiarySaatIni) {
