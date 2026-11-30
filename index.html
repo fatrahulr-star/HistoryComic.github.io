@@ -10,7 +10,7 @@
 
     <!-- NAVBAR ATAS -->
     <nav class="navbar">
-        <div class="nav-brand">
+        <div class="nav-brand" id="nav-brand-rahasia" style="cursor: pointer; user-select: none;">
             <span class="logo-icon">⚡</span>
             <h1>History<span>Saver</span></h1>
         </div>
@@ -323,6 +323,119 @@
                 </div>
                 <button type="submit" id="btn-simpan-edit" class="btn-simpan-komik" style="margin-top: 8px;">Simpan Perubahan</button>
             </form>
+        </div>
+    </div>
+
+    <!-- FITUR TERSEMBUNYI: RUANG RAHASIA CERITA HARI INI (PRIVATE DAILY JOURNAL) -->
+    <div id="modal-diary-rahasia" class="modal-overlay diary-overlay" style="display: none;">
+        <div class="diary-container">
+            <!-- Layar Kunci PIN (Muncul jika pengguna mengaktifkan PIN Rahasia) -->
+            <div id="layar-pin-diary" class="diary-pin-box" style="display: none;">
+                <div class="diary-pin-icon">🔒</div>
+                <h3>Ruang Rahasia Terkunci</h3>
+                <p>Masukkan PIN rahasiamu untuk membuka catatan harian.</p>
+                <form id="form-buka-pin-diary" class="diary-pin-form">
+                    <input type="password" id="input-pin-diary" placeholder="Masukkan PIN..." maxlength="12" autocomplete="off" required>
+                    <p id="pesan-error-pin" class="pesan-auth"></p>
+                    <div class="diary-pin-actions">
+                        <button type="submit" class="btn-simpan-komik">🔓 Buka Ruang Rahasia</button>
+                        <button type="button" id="btn-batal-pin-diary" class="btn-aksi-shinigami-outline">Tutup</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Konten Utama Ruang Cerita Hari Ini -->
+            <div id="konten-utama-diary">
+                <div class="diary-header">
+                    <div>
+                        <span class="diary-badge-secret">🔒 Ruang Pribadi Tersembunyi</span>
+                        <h2>🌙 Cerita & Kejadian Hari Ini</h2>
+                        <p>Tulis semua kejadian, curhatan, atau momen berharga yang kamu alami hari ini. Hanya kamu yang tahu ruangan ini.</p>
+                    </div>
+                    <div class="diary-header-actions">
+                        <button type="button" id="btn-atur-pin-diary" class="btn-aksi-shinigami-outline" title="Pasang atau ubah PIN pengaman">🔑 Kunci PIN</button>
+                        <button type="button" id="btn-tutup-diary" class="btn-tutup-diary" title="Sembunyikan Ruang Rahasia (Esc)">🔒 Sembunyikan</button>
+                    </div>
+                </div>
+
+                <!-- Form Tulis Cerita Hari Ini -->
+                <form id="form-diary-rahasia" class="diary-form-card">
+                    <div class="diary-form-top">
+                        <div>
+                            <label for="tanggal-diary">📅 Tanggal Kejadian</label>
+                            <input type="date" id="tanggal-diary" required>
+                        </div>
+                        <div>
+                            <label for="judul-diary">✨ Highlight / Judul Hari Ini</label>
+                            <input type="text" id="judul-diary" placeholder="Contoh: Hari yang penuh kejutan / Kejadian tadi sore..." required>
+                        </div>
+                    </div>
+
+                    <div class="diary-mood-section">
+                        <label>🎭 Bagaimana Suasana Hati / Mood Kamu Hari Ini?</label>
+                        <div id="pilihan-mood-diary" class="diary-mood-pills">
+                            <button type="button" class="mood-pill active" data-mood="😊 Senang">😊 Senang</button>
+                            <button type="button" class="mood-pill" data-mood="🔥 Semangat">🔥 Semangat</button>
+                            <button type="button" class="mood-pill" data-mood="😌 Tenang">😌 Tenang</button>
+                            <button type="button" class="mood-pill" data-mood="🤯 Banyak Kejadian">🤯 Banyak Kejadian</button>
+                            <button type="button" class="mood-pill" data-mood="🥺 Lelah">🥺 Lelah</button>
+                            <button type="button" class="mood-pill" data-mood="😢 Sedih">😢 Sedih</button>
+                            <button type="button" class="mood-pill" data-mood="😤 Kesal">😤 Kesal</button>
+                        </div>
+                    </div>
+
+                    <div class="diary-story-section">
+                        <label for="isi-diary">📖 Ceritakan Apa Saja yang Terjadi Hari Ini</label>
+                        <textarea id="isi-diary" rows="5" placeholder="Ceritakan dengan bebas apa saja yang terjadi hari ini... Hal yang membuatmu senang, kejadian lucu, masalah yang kamu hadapi, atau hal kecil yang ingin kamu kenang." required></textarea>
+                    </div>
+
+                    <div class="diary-form-bottom">
+                        <div>
+                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (Opsional)</label>
+                            <input type="text" id="lagu-diary" placeholder="Contoh: Sparkle - Radwimps / Hujan Sore">
+                        </div>
+                        <div>
+                            <label for="foto-diary">📷 Foto Momen Hari Ini (Opsional)</label>
+                            <input type="file" id="foto-diary" accept="image/*">
+                        </div>
+                    </div>
+
+                    <div id="preview-foto-diary-wadah" class="preview-sampul-wadah" style="display: none; margin-bottom: 14px;">
+                        <img id="preview-foto-diary-img" src="" alt="Preview Foto Hari Ini">
+                        <div class="preview-sampul-aksi">
+                            <button type="button" id="btn-hapus-foto-diary" class="btn-hapus-sampul-form">✕ Hapus Foto</button>
+                        </div>
+                    </div>
+
+                    <div class="diary-submit-row">
+                        <button type="submit" id="btn-simpan-diary" class="btn-simpan-diary">✨ Simpan Cerita Hari Ini</button>
+                        <button type="button" id="btn-batal-edit-diary" class="btn-aksi-shinigami-outline" style="display: none;">Batal Edit</button>
+                    </div>
+                </form>
+
+                <!-- Filter & Riwayat Cerita Harian -->
+                <div class="diary-history-header">
+                    <div class="diary-history-title">
+                        <h3>🗂️ Riwayat Cerita Hari-Harimu</h3>
+                        <span id="total-diary-badge" class="badge-total">0 Cerita</span>
+                    </div>
+                    <div class="diary-filter-bar">
+                        <input type="text" id="cari-diary" placeholder="Cari isi cerita atau kejadian...">
+                        <select id="filter-mood-diary">
+                            <option value="Semua">Semua Mood</option>
+                            <option value="😊 Senang">😊 Senang</option>
+                            <option value="🔥 Semangat">🔥 Semangat</option>
+                            <option value="😌 Tenang">😌 Tenang</option>
+                            <option value="🤯 Banyak Kejadian">🤯 Banyak Kejadian</option>
+                            <option value="🥺 Lelah">🥺 Lelah</option>
+                            <option value="😢 Sedih">😢 Sedih</option>
+                            <option value="😤 Kesal">😤 Kesal</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="daftar-diary-rahasia" class="diary-timeline"></div>
+            </div>
         </div>
     </div>
 
