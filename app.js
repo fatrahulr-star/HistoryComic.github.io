@@ -2971,19 +2971,23 @@ function tampilkanDaftarDiary() {
 
 window.putarBacksoundRiwayatDiary = (idDokumen) => {
     const data = koleksiKomik.find((d) => d.id === idDokumen && d.kategori === KATEGORI_DIARY_RAHASIA);
-    if (!data || !data.laguDiary) return;
+    if (!data || (!data.laguDiary && !data.laguLinkDiary)) return;
 
-    if (sedangMemutarBacksoundDiary && inputLaguDiary && inputLaguDiary.value === data.laguDiary) {
-        pauseBacksoundDiary(true);
+    const targetSumber = data.laguLinkDiary || data.laguDiary;
+    if (sedangMemutarBacksoundDiary && (trackInfoDiary.url === targetSumber || trackInfoDiary.judul === data.laguDiary)) {
+        pauseBacksoundDiary();
         return;
     }
 
-    if (inputLaguDiary) inputLaguDiary.value = data.laguDiary;
-    if (selectKualitasAudioDiary && data.kualitasAudioDiary && PROFIL_KUALITAS_AUDIO[data.kualitasAudioDiary]) {
-        selectKualitasAudioDiary.value = data.kualitasAudioDiary;
-        terapkanProfilKualitasAudio(dapatkanProfilKualitasAudio());
-    }
-    mulaiPutarBacksoundDiary(data.laguDiary);
+    if (inputLaguDiary) inputLaguDiary.value = targetSumber;
+    sumberAudioAktifDiary = 'none';
+    mulaiPutarBacksoundDiary(targetSumber, {
+        url: data.laguLinkDiary || '',
+        judul: data.laguDiary || '',
+        artis: data.laguArtisDiary || '',
+        thumb: data.laguThumbDiary || ''
+    });
+    if (barPlayerDiary) barPlayerDiary.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 
 window.editCeritaDiary = (idDokumen) => {
@@ -2995,13 +2999,16 @@ window.editCeritaDiary = (idDokumen) => {
     inputJudulDiary.value = data.judul || '';
     setMoodDiaryPilihan(data.moodDiary || '😊 Senang');
     inputIsiDiary.value = data.isiDiary || '';
-    inputLaguDiary.value = data.laguDiary || '';
-    if (selectKualitasAudioDiary && data.kualitasAudioDiary && PROFIL_KUALITAS_AUDIO[data.kualitasAudioDiary]) {
-        selectKualitasAudioDiary.value = data.kualitasAudioDiary;
-        terapkanProfilKualitasAudio(dapatkanProfilKualitasAudio());
-    }
-    if (data.laguDiary) {
-        mulaiPutarBacksoundDiary(data.laguDiary);
+    const sumberLaguEdit = data.laguLinkDiary || data.laguDiary || '';
+    inputLaguDiary.value = sumberLaguEdit;
+    if (sumberLaguEdit) {
+        sumberAudioAktifDiary = 'none';
+        mulaiPutarBacksoundDiary(sumberLaguEdit, {
+            url: data.laguLinkDiary || '',
+            judul: data.laguDiary || '',
+            artis: data.laguArtisDiary || '',
+            thumb: data.laguThumbDiary || ''
+        });
     }
     fotoDiarySaatIni = data.sampul || null;
 
