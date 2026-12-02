@@ -2769,9 +2769,9 @@ function tampilkanDaftarDiary() {
         const fotoHTML = item.sampul
             ? `<img src="${item.sampul}" alt="Foto Kenangan" class="diary-entry-photo">`
             : '';
-        const frekLabel = item.frekuensiDiary ? `${item.frekuensiDiary} Hz` : '432 Hz';
+        const profilItem = PROFIL_KUALITAS_AUDIO[item.kualitasAudioDiary] || PROFIL_KUALITAS_AUDIO['hifi-clarity'];
         const laguHTML = item.laguDiary
-            ? `<button type="button" class="diary-entry-song" onclick="putarBacksoundRiwayatDiary('${item.id}')" style="cursor:pointer;" title="Klik untuk Memutar / Pause Backsound Cerita Ini">🎵 ${bersihkanTeks(item.laguDiary)} (${frekLabel}) • ▶️/⏸️</button>`
+            ? `<button type="button" class="diary-entry-song" onclick="putarBacksoundRiwayatDiary('${item.id}')" style="cursor:pointer;" title="Klik untuk Memutar / Pause Backsound Cerita Ini">🎵 ${bersihkanTeks(item.laguDiary)} (${profilItem.label}) • ▶️/⏸️</button>`
             : '';
 
         kartu.innerHTML = `
