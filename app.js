@@ -2691,14 +2691,13 @@ function resetFormDiary() {
         try { URL.revokeObjectURL(fileObjectUrlDiary); } catch (e) {}
         fileObjectUrlDiary = null;
     }
-    fileAudioMetaDiary = null;
     sumberAudioAktifDiary = 'none';
-    urlEmbedAktifDiary = '';
-    sedangMemutarBacksoundDiary = false;
-    audioFilePlayerDiary.removeAttribute('src');
-    audioRemotePlayerDiary.removeAttribute('src');
+    ytVideoIdAktif = '';
+    urlEmbedSpotifyAktif = '';
+    trackInfoDiary = { judul: '', artis: '', thumb: '', url: '' };
+    audioElementDiary.removeAttribute('src');
+    perbaruiProgressUIDiary(0, 0);
     if (barPlayerDiary) barPlayerDiary.style.display = 'none';
-    if (barProgressAudioDiary) barProgressAudioDiary.style.display = 'none';
     if (previewFotoDiaryImg) previewFotoDiaryImg.src = '';
     if (previewFotoDiaryWadah) previewFotoDiaryWadah.style.display = 'none';
     if (btnSimpanDiary) btnSimpanDiary.textContent = '✨ Simpan Cerita Hari Ini';
