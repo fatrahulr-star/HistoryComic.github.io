@@ -2864,6 +2864,11 @@ if (formDiaryRahasia) {
         btnSimpanDiary.textContent = 'Menyimpan Cerita...';
         btnSimpanDiary.disabled = true;
 
+        const inputLaguVal = inputLaguDiary ? inputLaguDiary.value.trim() : '';
+        const judulLaguSimpan = (trackInfoDiary.judul && trackInfoDiary.judul !== 'Memuat lagu YouTube...')
+            ? trackInfoDiary.judul
+            : inputLaguVal;
+
         const dataSimpan = {
             uid: userSaatIni.uid,
             kategori: KATEGORI_DIARY_RAHASIA,
@@ -2871,8 +2876,10 @@ if (formDiaryRahasia) {
             judul: inputJudulDiary.value.trim(),
             moodDiary: moodDiaryAktif,
             isiDiary: inputIsiDiary.value.trim(),
-            laguDiary: inputLaguDiary.value.trim() || null,
-            kualitasAudioDiary: selectKualitasAudioDiary ? selectKualitasAudioDiary.value : 'hifi-clarity',
+            laguDiary: judulLaguSimpan || null,
+            laguLinkDiary: trackInfoDiary.url || (/^https?:\/\//i.test(inputLaguVal) ? inputLaguVal : null),
+            laguArtisDiary: trackInfoDiary.artis || null,
+            laguThumbDiary: trackInfoDiary.thumb || null,
             sampul: fotoDiarySaatIni || null,
             waktuUpdate: Date.now()
         };
