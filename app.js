@@ -1902,92 +1902,36 @@ if (inputJudulDiary) {
 }
 
 // =========================================================================
-// 9B. MESIN PEMUTAR BACKSOUND HI-FI & AUDIO CLARITY MASTERING (MURNI JERNIH)
+// 9B. PEMUTAR BACKSOUND GAYA YOUTUBE MUSIC (YOUTUBE IFRAME API + AUDIO LOKAL)
 // =========================================================================
-const PROFIL_KUALITAS_AUDIO = {
-    'hifi-clarity': {
-        label: 'Hi-Fi Clarity',
-        deskripsi: 'Audio jernih, vokal bersih & studio limiter anti-distorsi',
-        bypass: false,
-        hpFreq: 28,
-        lowFreq: 75, lowGain: 1.2,
-        antiMudFreq: 260, antiMudGain: -1.6,
-        presenceFreq: 3200, presenceGain: 1.8,
-        airFreq: 10000, airGain: 2.8,
-        compThreshold: -14, compKnee: 18, compRatio: 2.5
-    },
-    'crystal-vocal': {
-        label: 'Crystal Vocal',
-        deskripsi: 'Detail vokal & instrumen akustik ekstra tajam dan bersih',
-        bypass: false,
-        hpFreq: 45,
-        lowFreq: 80, lowGain: 0.5,
-        antiMudFreq: 250, antiMudGain: -2.0,
-        presenceFreq: 3500, presenceGain: 2.8,
-        airFreq: 9500, airGain: 3.5,
-        compThreshold: -15, compKnee: 16, compRatio: 2.4
-    },
-    'warm-studio': {
-        label: 'Warm Studio',
-        deskripsi: 'Suara hangat, halus & nyaman didengar lama tanpa lelah',
-        bypass: false,
-        hpFreq: 25,
-        lowFreq: 85, lowGain: 2.2,
-        antiMudFreq: 280, antiMudGain: -1.0,
-        presenceFreq: 3000, presenceGain: 1.0,
-        airFreq: 11000, airGain: 1.5,
-        compThreshold: -16, compKnee: 20, compRatio: 2.2
-    },
-    'original-lossless': {
-        label: 'Original Pure',
-        deskripsi: 'Direct bitstream murni asli tanpa EQ tambahan',
-        bypass: true,
-        hpFreq: 10,
-        lowFreq: 75, lowGain: 0,
-        antiMudFreq: 260, antiMudGain: 0,
-        presenceFreq: 3200, presenceGain: 0,
-        airFreq: 10000, airGain: 0,
-        compThreshold: 0, compKnee: 0, compRatio: 1
-    }
-};
+const audioElementDiary = new Audio();
+audioElementDiary.preload = 'metadata';
+audioElementDiary.loop = true;
 
-let audioCtxDiary = null;
-let audioSourceNodeDiary = null;
-let hpFilterDiary = null;
-let lowShelfDiary = null;
-let antiMudDiary = null;
-let presenceDiary = null;
-let airShelfDiary = null;
-let compressorDiary = null;
-let masterGainDiary = null;
-let isHiFiPipelineBypassed = false;
-
-// Player lokal (blob:) yang dilewatkan ke Web Audio Hi-Fi Clarity Mastering Pipeline
-const audioFilePlayerDiary = new Audio();
-audioFilePlayerDiary.loop = true;
-audioFilePlayerDiary.preload = 'metadata';
-
-// Player fallback untuk link audio langsung eksternal (.mp3/.wav/.flac/.m4a/.ogg) agar aman dari CORS
-const audioRemotePlayerDiary = new Audio();
-audioRemotePlayerDiary.loop = true;
-audioRemotePlayerDiary.preload = 'metadata';
-
-let sumberAudioAktifDiary = 'none'; // 'local' | 'remote' | 'youtube' | 'spotify' | 'none'
-let urlEmbedAktifDiary = '';
-let fileAudioMetaDiary = null; // { name, size, ext, estKbps }
-let fileObjectUrlDiary = null;
+let ytPlayerDiary = null;
+let ytPlayerReady = false;
+let ytVideoIdAktif = '';
+let ytApiPromise = null;
+let timerProgressYT = null;
+let sumberAudioAktifDiary = 'none'; // 'youtube' | 'local' | 'remote' | 'spotify' | 'none'
 let sedangMemutarBacksoundDiary = false;
+let loopAktifDiary = true;
+let muteAktifDiary = false;
+let volumeSebelumMute = 85;
+let fileObjectUrlDiary = null;
+let urlEmbedSpotifyAktif = '';
+let trackInfoDiary = {
+    judul: '',
+    artis: '',
+    thumb: '',
+    url: ''
+};
 
 function formatWaktuAudio(detik) {
     if (!Number.isFinite(detik) || detik < 0) return '0:00';
     const m = Math.floor(detik / 60);
     const s = Math.floor(detik % 60);
     return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function dapatkanProfilKualitasAudio() {
-    const kode = selectKualitasAudioDiary ? selectKualitasAudioDiary.value : 'hifi-clarity';
-    return PROFIL_KUALITAS_AUDIO[kode] || PROFIL_KUALITAS_AUDIO['hifi-clarity'];
 }
 
 function perbaruiDatalistLaguDiary() {
@@ -2002,105 +1946,6 @@ function perbaruiDatalistLaguDiary() {
         .join('');
 }
 
-function inisialisasiPipelineAudioHiFi() {
-    if (audioCtxDiary) return;
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-
-    // Prioritaskan kualitas buffer pemutaran musik (bebas crackle/glitch)
-    audioCtxDiary = new AudioContextClass({ latencyHint: 'playback' });
-    audioSourceNodeDiary = audioCtxDiary.createMediaElementSource(audioFilePlayerDiary);
-
-    hpFilterDiary = audioCtxDiary.createBiquadFilter();
-    hpFilterDiary.type = 'highpass';
-
-    lowShelfDiary = audioCtxDiary.createBiquadFilter();
-    lowShelfDiary.type = 'lowshelf';
-
-    antiMudDiary = audioCtxDiary.createBiquadFilter();
-    antiMudDiary.type = 'peaking';
-    antiMudDiary.Q.value = 1.2;
-
-    presenceDiary = audioCtxDiary.createBiquadFilter();
-    presenceDiary.type = 'peaking';
-    presenceDiary.Q.value = 1.1;
-
-    airShelfDiary = audioCtxDiary.createBiquadFilter();
-    airShelfDiary.type = 'highshelf';
-
-    compressorDiary = audioCtxDiary.createDynamicsCompressor();
-    compressorDiary.attack.value = 0.008;
-    compressorDiary.release.value = 0.18;
-
-    masterGainDiary = audioCtxDiary.createGain();
-    const volAwal = sliderVolumeDiary ? Number(sliderVolumeDiary.value) / 100 : 0.8;
-    masterGainDiary.gain.value = volAwal;
-
-    sambungkanJalurAudioHiFi(false);
-    terapkanProfilKualitasAudio(dapatkanProfilKualitasAudio());
-}
-
-function sambungkanJalurAudioHiFi(bypass) {
-    if (!audioSourceNodeDiary || !masterGainDiary || !audioCtxDiary) return;
-    try {
-        audioSourceNodeDiary.disconnect();
-        hpFilterDiary.disconnect();
-        lowShelfDiary.disconnect();
-        antiMudDiary.disconnect();
-        presenceDiary.disconnect();
-        airShelfDiary.disconnect();
-        compressorDiary.disconnect();
-        masterGainDiary.disconnect();
-    } catch (e) {
-        // Abaikan jika belum terhubung
-    }
-
-    isHiFiPipelineBypassed = bypass;
-    if (bypass) {
-        // Jalur pure lossless langsung tanpa EQ/kompresi
-        audioSourceNodeDiary.connect(masterGainDiary);
-        masterGainDiary.connect(audioCtxDiary.destination);
-    } else {
-        // Jalur Hi-Fi Studio Clarity Mastering
-        audioSourceNodeDiary.connect(hpFilterDiary);
-        hpFilterDiary.connect(lowShelfDiary);
-        lowShelfDiary.connect(antiMudDiary);
-        antiMudDiary.connect(presenceDiary);
-        presenceDiary.connect(airShelfDiary);
-        airShelfDiary.connect(compressorDiary);
-        compressorDiary.connect(masterGainDiary);
-        masterGainDiary.connect(audioCtxDiary.destination);
-    }
-}
-
-function terapkanProfilKualitasAudio(profil) {
-    if (!audioCtxDiary || !hpFilterDiary) return;
-    const now = audioCtxDiary.currentTime;
-
-    if (Boolean(profil.bypass) !== isHiFiPipelineBypassed) {
-        sambungkanJalurAudioHiFi(Boolean(profil.bypass));
-    }
-
-    if (!profil.bypass) {
-        hpFilterDiary.frequency.setTargetAtTime(profil.hpFreq, now, 0.04);
-        lowShelfDiary.frequency.setTargetAtTime(profil.lowFreq, now, 0.04);
-        lowShelfDiary.gain.setTargetAtTime(profil.lowGain, now, 0.04);
-
-        antiMudDiary.frequency.setTargetAtTime(profil.antiMudFreq, now, 0.04);
-        antiMudDiary.gain.setTargetAtTime(profil.antiMudGain, now, 0.04);
-
-        presenceDiary.frequency.setTargetAtTime(profil.presenceFreq, now, 0.04);
-        presenceDiary.gain.setTargetAtTime(profil.presenceGain, now, 0.04);
-
-        airShelfDiary.frequency.setTargetAtTime(profil.airFreq, now, 0.04);
-        airShelfDiary.gain.setTargetAtTime(profil.airGain, now, 0.04);
-
-        compressorDiary.threshold.setTargetAtTime(profil.compThreshold, now, 0.04);
-        compressorDiary.knee.setTargetAtTime(profil.compKnee, now, 0.04);
-        compressorDiary.ratio.setTargetAtTime(profil.compRatio, now, 0.04);
-    }
-}
-
 function ekstrakLinkSpotifyEmbed(url) {
     if (!url) return '';
     const match = String(url).match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([a-zA-Z0-9]+)/i);
@@ -2108,346 +1953,662 @@ function ekstrakLinkSpotifyEmbed(url) {
     return `https://open.spotify.com/embed/${match[1].toLowerCase()}/${match[2]}?utm_source=generator&theme=0`;
 }
 
-function dapatkanPlayerAktifElemen() {
-    if (sumberAudioAktifDiary === 'local') return audioFilePlayerDiary;
-    if (sumberAudioAktifDiary === 'remote') return audioRemotePlayerDiary;
-    return null;
+function perbaruiProgressUIDiary(cur, dur) {
+    const amanCur = Number.isFinite(cur) && cur > 0 ? cur : 0;
+    const amanDur = Number.isFinite(dur) && dur > 0 ? dur : 0;
+    const persen = amanDur > 0 ? Math.min(100, (amanCur / amanDur) * 100) : 0;
+
+    if (ytmProgressFill) ytmProgressFill.style.width = `${persen}%`;
+    if (sliderSeekDiary) sliderSeekDiary.value = String(persen);
+    if (waktuPlayerDiary) {
+        waktuPlayerDiary.textContent = `${formatWaktuAudio(amanCur)} / ${formatWaktuAudio(amanDur)}`;
+    }
 }
 
-function hitungBadgeBitrateAudio() {
-    const profil = dapatkanProfilKualitasAudio();
-    const srKHz = audioCtxDiary ? `${(audioCtxDiary.sampleRate / 1000).toFixed(1).replace('.0', '')} kHz` : '48 kHz';
-
-    if (sumberAudioAktifDiary === 'local' && fileAudioMetaDiary) {
-        const format = (fileAudioMetaDiary.ext || 'AUDIO').toUpperCase();
-        const kbpsTeks = fileAudioMetaDiary.estKbps ? `~${fileAudioMetaDiary.estKbps} kbps` : 'Hi-Res';
-        return `${format} • ${kbpsTeks} • ${srKHz}`;
-    }
-    if (sumberAudioAktifDiary === 'remote') {
-        return `Direct Stream • ${profil.label}`;
-    }
-    if (sumberAudioAktifDiary === 'youtube') {
-        return 'HD Audio • YouTube';
-    }
-    if (sumberAudioAktifDiary === 'spotify') {
-        return 'Hi-Fi Stream • Spotify';
-    }
-    return profil.label;
+function perbaruiIkonPlayPauseYTM() {
+    if (ikonPlayYtm) ikonPlayYtm.style.display = sedangMemutarBacksoundDiary ? 'none' : 'block';
+    if (ikonPauseYtm) ikonPauseYtm.style.display = sedangMemutarBacksoundDiary ? 'block' : 'none';
 }
 
-function perbaruiTampilanPlayerDiary(namaBacksound = '') {
+function perbaruiIkonVolumeYTM() {
+    const vol = sliderVolumeDiary ? Number(sliderVolumeDiary.value) : 85;
+    const isSilent = muteAktifDiary || vol === 0;
+    if (ikonVolOn) ikonVolOn.style.display = isSilent ? 'none' : 'block';
+    if (ikonVolMute) ikonVolMute.style.display = isSilent ? 'block' : 'none';
+}
+
+function perbaruiTampilanPlayerDiary() {
     if (!barPlayerDiary) return;
-    const profil = dapatkanProfilKualitasAudio();
-    const judulTampil = (namaBacksound || (inputLaguDiary ? inputLaguDiary.value.trim() : '') || (fileAudioMetaDiary ? fileAudioMetaDiary.name : '')).trim();
-
-    if (!judulTampil && sumberAudioAktifDiary === 'none') {
+    const adaKonten = Boolean(trackInfoDiary.judul || sumberAudioAktifDiary !== 'none');
+    if (!adaKonten) {
         barPlayerDiary.style.display = 'none';
         return;
     }
 
-    barPlayerDiary.style.display = 'flex';
+    barPlayerDiary.style.display = 'block';
     if (judulPlayerDiary) {
-        judulPlayerDiary.textContent = `🎵 ${judulTampil || 'Backsound Audio'}`;
+        judulPlayerDiary.textContent = trackInfoDiary.judul || 'Backsound Audio';
     }
-    if (badgeBitrateDiary) {
-        badgeBitrateDiary.textContent = hitungBadgeBitrateAudio();
+    if (artisPlayerDiary) {
+        artisPlayerDiary.textContent = trackInfoDiary.artis || 'Audio Backsound';
     }
 
-    if (subPlayerDiary) {
-        if (sumberAudioAktifDiary === 'none') {
-            subPlayerDiary.textContent = 'Klik "📂 Pilih Audio" (MP3/WAV/FLAC/M4A) atau tempel link YouTube/Spotify/MP3 untuk memutar.';
-        } else if (sedangMemutarBacksoundDiary) {
-            if (sumberAudioAktifDiary === 'local') {
-                subPlayerDiary.textContent = `Memutar jernih • Mode ${profil.label} (${profil.deskripsi})`;
-            } else if (sumberAudioAktifDiary === 'remote') {
-                subPlayerDiary.textContent = 'Memutar stream audio langsung dengan kualitas jernih';
-            } else if (sumberAudioAktifDiary === 'youtube') {
-                subPlayerDiary.textContent = 'Memutar audio YouTube HD murni (tanpa overlay frekuensi)';
-            } else if (sumberAudioAktifDiary === 'spotify') {
-                subPlayerDiary.textContent = 'Pemutar Spotify Hi-Fi aktif di bawah';
-            }
+    if (ytmThumbDiary && ytmThumbFallback) {
+        if (trackInfoDiary.thumb) {
+            ytmThumbDiary.src = trackInfoDiary.thumb;
+            ytmThumbDiary.style.display = 'block';
+            ytmThumbFallback.style.display = 'none';
         } else {
-            subPlayerDiary.textContent = '⏸️ Backsound sedang di-pause (klik Putar untuk melanjutkan)';
+            ytmThumbDiary.src = '';
+            ytmThumbDiary.style.display = 'none';
+            ytmThumbFallback.style.display = 'inline';
         }
     }
 
-    if (barProgressAudioDiary) {
-        barProgressAudioDiary.style.display = (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') ? 'flex' : 'none';
-    }
-
-    if (btnTogglePlayDiary) {
-        if (sedangMemutarBacksoundDiary) {
-            btnTogglePlayDiary.textContent = '⏸️ Pause';
-            btnTogglePlayDiary.classList.remove('sedang-pause');
+    if (btnBukaLinkDiary) {
+        if (trackInfoDiary.url && /^https?:\/\//i.test(trackInfoDiary.url)) {
+            btnBukaLinkDiary.href = trackInfoDiary.url;
+            btnBukaLinkDiary.style.display = 'inline-flex';
         } else {
-            btnTogglePlayDiary.textContent = '▶️ Putar';
-            btnTogglePlayDiary.classList.add('sedang-pause');
+            btnBukaLinkDiary.style.display = 'none';
         }
     }
 
-    if (ikonGelombangDiary) {
-        ikonGelombangDiary.classList.toggle('paused', !sedangMemutarBacksoundDiary);
+    if (btnLoopDiary) {
+        btnLoopDiary.classList.toggle('active', loopAktifDiary);
+    }
+
+    perbaruiIkonPlayPauseYTM();
+    perbaruiIkonVolumeYTM();
+}
+
+function hentikanTimerProgressYT() {
+    if (timerProgressYT) {
+        clearInterval(timerProgressYT);
+        timerProgressYT = null;
     }
 }
 
-function hentikanSemuaAudioDiary(resetPosisi = false) {
+function mulaiTimerProgressYT() {
+    hentikanTimerProgressYT();
+    timerProgressYT = setInterval(() => {
+        if (sumberAudioAktifDiary !== 'youtube' || !ytPlayerDiary || !ytPlayerReady) return;
+        try {
+            const cur = typeof ytPlayerDiary.getCurrentTime === 'function' ? ytPlayerDiary.getCurrentTime() : 0;
+            const dur = typeof ytPlayerDiary.getDuration === 'function' ? ytPlayerDiary.getDuration() : 0;
+            perbaruiProgressUIDiary(cur, dur);
+        } catch (e) {
+            // Abaikan
+        }
+    }, 250);
+}
+
+function muatYouTubeIframeAPI() {
+    if (window.YT && typeof window.YT.Player === 'function') {
+        return Promise.resolve(window.YT);
+    }
+    if (ytApiPromise) return ytApiPromise;
+
+    ytApiPromise = new Promise((resolve) => {
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            if (typeof prevReady === 'function') prevReady();
+            resolve(window.YT);
+        };
+
+        if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+            const script = document.createElement('script');
+            script.src = 'https://www.youtube.com/iframe_api';
+            script.async = true;
+            document.head.appendChild(script);
+        }
+    });
+    return ytApiPromise;
+}
+
+async function ambilMetadataYouTubeCepat(ytId) {
+    const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+    const hasil = {
+        judul: '',
+        artis: 'YouTube Music',
+        thumb: `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
+    };
+
     try {
-        audioFilePlayerDiary.pause();
-        if (resetPosisi) audioFilePlayerDiary.currentTime = 0;
+        const res = await fetchDenganTimeout(`https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`, 4500);
+        if (res.ok) {
+            const data = await res.json();
+            if (data.title) hasil.judul = data.title;
+            if (data.author_name) hasil.artis = data.author_name.replace(/\s*-\s*Topic$/i, '').trim();
+            if (data.thumbnail_url) hasil.thumb = data.thumbnail_url;
+            return hasil;
+        }
+    } catch (e) {
+        // Fallback ke noembed
+    }
+
+    try {
+        const res2 = await fetchDenganTimeout(`https://noembed.com/embed?url=${encodeURIComponent(watchUrl)}`, 4500);
+        if (res2.ok) {
+            const data2 = await res2.json();
+            if (data2.title) hasil.judul = data2.title;
+            if (data2.author_name) hasil.artis = data2.author_name.replace(/\s*-\s*Topic$/i, '').trim();
+            if (data2.thumbnail_url) hasil.thumb = data2.thumbnail_url;
+        }
+    } catch (e) {
+        // Gunakan fallback default
+    }
+
+    return hasil;
+}
+
+async function ambilMetadataSpotifyCepat(url) {
+    const hasil = { judul: 'Spotify Track', artis: 'Spotify', thumb: '' };
+    try {
+        const res = await fetchDenganTimeout(`https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`, 4500);
+        if (res.ok) {
+            const data = await res.json();
+            if (data.title) hasil.judul = data.title;
+            if (data.author_name) hasil.artis = data.author_name;
+            if (data.thumbnail_url) hasil.thumb = data.thumbnail_url;
+        }
     } catch (e) {
         // Abaikan
     }
-    try {
-        audioRemotePlayerDiary.pause();
-        if (resetPosisi) audioRemotePlayerDiary.currentTime = 0;
-    } catch (e) {
-        // Abaikan
-    }
+    return hasil;
+}
+
+async function muatDanPutarYouTubeYTM(ytId, urlAsli, metaPreset = null) {
+    try { audioElementDiary.pause(); } catch (e) {}
     if (wadahEmbedAudioDiary) {
         wadahEmbedAudioDiary.innerHTML = '';
         wadahEmbedAudioDiary.style.display = 'none';
     }
+
+    sumberAudioAktifDiary = 'youtube';
+    trackInfoDiary = {
+        judul: (metaPreset && metaPreset.judul) || 'Memuat lagu YouTube...',
+        artis: (metaPreset && metaPreset.artis) || 'YouTube Music',
+        thumb: (metaPreset && metaPreset.thumb) || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
+        url: urlAsli || `https://music.youtube.com/watch?v=${ytId}`
+    };
+    perbaruiProgressUIDiary(0, 0);
+    perbaruiTampilanPlayerDiary();
+
+    // Ambil judul, artis & thumbnail asli secara paralel
+    ambilMetadataYouTubeCepat(ytId).then((meta) => {
+        if (sumberAudioAktifDiary !== 'youtube' || ytVideoIdAktif !== ytId) return;
+        if (meta.judul) trackInfoDiary.judul = meta.judul;
+        if (meta.artis) trackInfoDiary.artis = meta.artis;
+        if (meta.thumb) trackInfoDiary.thumb = meta.thumb;
+        perbaruiTampilanPlayerDiary();
+    });
+
+    const samaVideo = ytVideoIdAktif === ytId && ytPlayerDiary && ytPlayerReady;
+    ytVideoIdAktif = ytId;
+
+    const YT = await muatYouTubeIframeAPI();
+    if (sumberAudioAktifDiary !== 'youtube' || ytVideoIdAktif !== ytId) return;
+
+    const volTarget = sliderVolumeDiary ? Number(sliderVolumeDiary.value) : 85;
+
+    if (samaVideo) {
+        try {
+            if (muteAktifDiary) ytPlayerDiary.mute(); else ytPlayerDiary.unMute();
+            ytPlayerDiary.setVolume(volTarget);
+            ytPlayerDiary.playVideo();
+            sedangMemutarBacksoundDiary = true;
+            mulaiTimerProgressYT();
+            perbaruiTampilanPlayerDiary();
+        } catch (e) {}
+        return;
+    }
+
+    if (ytPlayerDiary && ytPlayerReady) {
+        try {
+            if (muteAktifDiary) ytPlayerDiary.mute(); else ytPlayerDiary.unMute();
+            ytPlayerDiary.setVolume(volTarget);
+            ytPlayerDiary.loadVideoById(ytId);
+            sedangMemutarBacksoundDiary = true;
+            mulaiTimerProgressYT();
+            perbaruiTampilanPlayerDiary();
+            return;
+        } catch (e) {
+            // Re-init player jika terjadi error internal
+        }
+    }
+
+    if (!ytHiddenHost) return;
+    ytHiddenHost.innerHTML = '<div id="yt-player-slot-diary"></div>';
+    ytPlayerReady = false;
+
+    ytPlayerDiary = new YT.Player('yt-player-slot-diary', {
+        height: '200',
+        width: '200',
+        videoId: ytId,
+        playerVars: {
+            autoplay: 1,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0
+        },
+        events: {
+            onReady: (ev) => {
+                ytPlayerReady = true;
+                try {
+                    if (muteAktifDiary) ev.target.mute(); else ev.target.unMute();
+                    ev.target.setVolume(sliderVolumeDiary ? Number(sliderVolumeDiary.value) : 85);
+                    ev.target.playVideo();
+                } catch (e) {}
+                mulaiTimerProgressYT();
+            },
+            onStateChange: (ev) => {
+                if (sumberAudioAktifDiary !== 'youtube') return;
+                if (ev.data === YT.PlayerState.PLAYING) {
+                    sedangMemutarBacksoundDiary = true;
+                    mulaiTimerProgressYT();
+                    perbaruiIkonPlayPauseYTM();
+                } else if (ev.data === YT.PlayerState.PAUSED) {
+                    sedangMemutarBacksoundDiary = false;
+                    perbaruiIkonPlayPauseYTM();
+                } else if (ev.data === YT.PlayerState.ENDED) {
+                    if (loopAktifDiary) {
+                        try {
+                            ev.target.seekTo(0, true);
+                            ev.target.playVideo();
+                        } catch (e) {}
+                    } else {
+                        sedangMemutarBacksoundDiary = false;
+                        perbaruiIkonPlayPauseYTM();
+                    }
+                }
+            },
+            onError: (ev) => {
+                sedangMemutarBacksoundDiary = false;
+                hentikanTimerProgressYT();
+                if (ev.data === 101 || ev.data === 150) {
+                    trackInfoDiary.artis = 'Embed dibatasi pemilik video • Klik ↗ untuk buka di YouTube';
+                } else {
+                    trackInfoDiary.artis = 'Gagal memuat audio YouTube • Coba link lain atau klik ↗';
+                }
+                perbaruiTampilanPlayerDiary();
+            }
+        }
+    });
 }
 
-function cariLinkLaguDariInput(teksInput) {
+function hentikanSemuaAudioDiary(resetPosisi = false) {
+    hentikanTimerProgressYT();
+    try {
+        audioElementDiary.pause();
+        if (resetPosisi) audioElementDiary.currentTime = 0;
+    } catch (e) {}
+
+    if (ytPlayerDiary && ytPlayerReady) {
+        try {
+            if (resetPosisi) ytPlayerDiary.stopVideo();
+            else ytPlayerDiary.pauseVideo();
+        } catch (e) {}
+    }
+
+    if (wadahEmbedAudioDiary) {
+        wadahEmbedAudioDiary.innerHTML = '';
+        wadahEmbedAudioDiary.style.display = 'none';
+    }
+    sedangMemutarBacksoundDiary = false;
+}
+
+function cariInfoLaguDariKoleksi(teksInput) {
     const teks = (teksInput || '').trim();
-    if (!teks) return '';
-    if (/^https?:\/\//i.test(teks)) return teks;
+    if (!teks) return null;
+    if (/^https?:\/\//i.test(teks)) return { url: teks, judul: '', artis: '', thumb: '' };
 
     const cocok = koleksiKomik.find((k) => {
-        if (normalisasiKategori(k.kategori) !== 'Lagu / Soundtrack' || !k.linkLagu) return false;
+        if (normalisasiKategori(k.kategori) !== 'Lagu / Soundtrack') return false;
         const labelGabung = k.artisLagu ? `${k.judul} - ${k.artisLagu}` : k.judul;
-        return teks.toLowerCase() === labelGabung.toLowerCase() || teks.toLowerCase().includes((k.judul || '').toLowerCase());
+        return teks.toLowerCase() === labelGabung.toLowerCase() || (k.judul && teks.toLowerCase().includes(k.judul.toLowerCase()));
     });
-    return cocok ? cocok.linkLagu : '';
+
+    if (!cocok) return null;
+    return {
+        url: cocok.linkLagu || '',
+        judul: cocok.judul || teks,
+        artis: cocok.artisLagu || 'Koleksi Lagu',
+        thumb: cocok.sampul || ''
+    };
 }
 
-function mulaiPutarBacksoundDiary(namaBacksoundInput = '', lanjutkanJikaSama = false) {
-    const namaBacksound = (namaBacksoundInput || (inputLaguDiary ? inputLaguDiary.value.trim() : '')).trim();
-    const nilaiVol = sliderVolumeDiary ? Number(sliderVolumeDiary.value) / 100 : 0.8;
-    const profil = dapatkanProfilKualitasAudio();
+function mulaiPutarBacksoundDiary(namaBacksoundInput = '', metaOpsional = null) {
+    const teks = (namaBacksoundInput || (inputLaguDiary ? inputLaguDiary.value.trim() : '')).trim();
+    const nilaiVol = sliderVolumeDiary ? Number(sliderVolumeDiary.value) / 100 : 0.85;
 
-    // 1. Prioritas: File audio lokal yang sudah dipilih (kualitas terbaik via Hi-Fi Mastering Web Audio)
-    if (fileObjectUrlDiary && (sumberAudioAktifDiary === 'local' || !/^https?:\/\//i.test(namaBacksound))) {
-        sumberAudioAktifDiary = 'local';
+    // 1. Jika ada file audio lokal aktif dan input bukan URL baru
+    if (fileObjectUrlDiary && (sumberAudioAktifDiary === 'local' || (!/^https?:\/\//i.test(teks) && !metaOpsional?.url))) {
+        hentikanTimerProgressYT();
+        if (ytPlayerDiary && ytPlayerReady) {
+            try { ytPlayerDiary.pauseVideo(); } catch (e) {}
+        }
         if (wadahEmbedAudioDiary) {
             wadahEmbedAudioDiary.innerHTML = '';
             wadahEmbedAudioDiary.style.display = 'none';
         }
-        try { audioRemotePlayerDiary.pause(); } catch (e) {}
-
-        inisialisasiPipelineAudioHiFi();
-        terapkanProfilKualitasAudio(profil);
-
-        if (audioCtxDiary && audioCtxDiary.state === 'suspended') {
-            audioCtxDiary.resume();
+        sumberAudioAktifDiary = 'local';
+        if (audioElementDiary.src !== fileObjectUrlDiary) {
+            audioElementDiary.src = fileObjectUrlDiary;
         }
-
-        if (audioFilePlayerDiary.src !== fileObjectUrlDiary) {
-            audioFilePlayerDiary.src = fileObjectUrlDiary;
-        }
-
-        // Smooth fade-in agar awal pemutaran sangat halus & bebas bunyi klik
-        if (masterGainDiary && audioCtxDiary) {
-            const now = audioCtxDiary.currentTime;
-            masterGainDiary.gain.cancelScheduledValues(now);
-            masterGainDiary.gain.setValueAtTime(0.001, now);
-            masterGainDiary.gain.linearRampToValueAtTime(Math.max(0.001, nilaiVol), now + 0.25);
-        }
-
-        audioFilePlayerDiary.play().then(() => {
+        audioElementDiary.loop = loopAktifDiary;
+        audioElementDiary.muted = muteAktifDiary;
+        audioElementDiary.volume = nilaiVol;
+        audioElementDiary.play().then(() => {
             sedangMemutarBacksoundDiary = true;
-            perbaruiTampilanPlayerDiary(namaBacksound);
+            perbaruiTampilanPlayerDiary();
         }).catch(() => {
             sedangMemutarBacksoundDiary = false;
-            perbaruiTampilanPlayerDiary(namaBacksound);
+            perbaruiTampilanPlayerDiary();
         });
         return;
     }
 
-    // 2. Cek apakah input berisi (atau cocok dengan) link audio langsung / YouTube / Spotify
-    const urlTerkait = cariLinkLaguDariInput(namaBacksound);
+    const infoKoleksi = metaOpsional && metaOpsional.url ? metaOpsional : cariInfoLaguDariKoleksi(teks);
+    const urlTerkait = (infoKoleksi && infoKoleksi.url) || (/^https?:\/\//i.test(teks) ? teks : '');
 
-    // 2a. Direct Audio URL (.mp3, .wav, .flac, .m4a, .ogg, .aac)
+    // 2. Link YouTube / YouTube Music -> Putar via YouTube IFrame API dengan bar YouTube Music!
+    const ytId = ekstrakIdVideoYouTube(urlTerkait);
+    if (ytId) {
+        muatDanPutarYouTubeYTM(ytId, urlTerkait, infoKoleksi);
+        return;
+    }
+
+    // 3. Direct Audio URL (.mp3, .wav, .flac, .m4a, .ogg, .aac)
     if (urlTerkait && /^https?:\/\/.+\.(mp3|ogg|wav|m4a|flac|aac)(\?.*)?$/i.test(urlTerkait)) {
         hentikanSemuaAudioDiary(false);
         sumberAudioAktifDiary = 'remote';
-        if (audioRemotePlayerDiary.src !== urlTerkait) {
-            audioRemotePlayerDiary.src = urlTerkait;
+        const namaFileUrl = decodeURIComponent(urlTerkait.split('/').pop().split('?')[0] || 'Audio Stream').replace(/\.[^/.]+$/, '');
+        trackInfoDiary = {
+            judul: (infoKoleksi && infoKoleksi.judul) || namaFileUrl,
+            artis: (infoKoleksi && infoKoleksi.artis) || 'Audio Stream',
+            thumb: (infoKoleksi && infoKoleksi.thumb) || '',
+            url: urlTerkait
+        };
+        if (audioElementDiary.src !== urlTerkait) {
+            audioElementDiary.src = urlTerkait;
         }
-        audioRemotePlayerDiary.volume = nilaiVol;
-        audioRemotePlayerDiary.play().then(() => {
+        audioElementDiary.loop = loopAktifDiary;
+        audioElementDiary.muted = muteAktifDiary;
+        audioElementDiary.volume = nilaiVol;
+        audioElementDiary.play().then(() => {
             sedangMemutarBacksoundDiary = true;
-            perbaruiTampilanPlayerDiary(namaBacksound);
+            perbaruiTampilanPlayerDiary();
         }).catch(() => {
             sedangMemutarBacksoundDiary = false;
-            perbaruiTampilanPlayerDiary(namaBacksound);
+            perbaruiTampilanPlayerDiary();
         });
         return;
     }
 
-    // 2b. YouTube HD Embed (murni audio YouTube, tanpa overlay frekuensi apapun)
-    const ytId = ekstrakIdVideoYouTube(urlTerkait);
-    if (ytId && wadahEmbedAudioDiary) {
-        try { audioFilePlayerDiary.pause(); audioRemotePlayerDiary.pause(); } catch (e) {}
-        sumberAudioAktifDiary = 'youtube';
-        const embedBaru = `https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&vq=hd1080&rel=0`;
-        if (!lanjutkanJikaSama || urlEmbedAktifDiary !== embedBaru || !wadahEmbedAudioDiary.innerHTML) {
-            urlEmbedAktifDiary = embedBaru;
-            wadahEmbedAudioDiary.innerHTML = `<iframe width="100%" height="76" src="${embedBaru}" title="Backsound YouTube HD" frameborder="0" allow="autoplay; encrypted-media" style="border-radius:10px;"></iframe>`;
-        }
-        wadahEmbedAudioDiary.style.display = 'block';
-        sedangMemutarBacksoundDiary = true;
-        perbaruiTampilanPlayerDiary(namaBacksound);
-        return;
-    }
-
-    // 2c. Spotify Hi-Fi Embed
+    // 4. Link Spotify -> Bar YouTube Music + Embed Spotify
     const spotifyEmbed = ekstrakLinkSpotifyEmbed(urlTerkait);
     if (spotifyEmbed && wadahEmbedAudioDiary) {
-        try { audioFilePlayerDiary.pause(); audioRemotePlayerDiary.pause(); } catch (e) {}
+        hentikanSemuaAudioDiary(false);
         sumberAudioAktifDiary = 'spotify';
-        if (!lanjutkanJikaSama || urlEmbedAktifDiary !== spotifyEmbed || !wadahEmbedAudioDiary.innerHTML) {
-            urlEmbedAktifDiary = spotifyEmbed;
+        trackInfoDiary = {
+            judul: (infoKoleksi && infoKoleksi.judul) || 'Spotify Track',
+            artis: (infoKoleksi && infoKoleksi.artis) || 'Spotify',
+            thumb: (infoKoleksi && infoKoleksi.thumb) || '',
+            url: urlTerkait
+        };
+        perbaruiProgressUIDiary(0, 0);
+        if (urlEmbedSpotifyAktif !== spotifyEmbed || !wadahEmbedAudioDiary.innerHTML) {
+            urlEmbedSpotifyAktif = spotifyEmbed;
             wadahEmbedAudioDiary.innerHTML = `<iframe style="border-radius:10px;" src="${spotifyEmbed}" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
         }
         wadahEmbedAudioDiary.style.display = 'block';
         sedangMemutarBacksoundDiary = true;
-        perbaruiTampilanPlayerDiary(namaBacksound);
+        perbaruiTampilanPlayerDiary();
+
+        ambilMetadataSpotifyCepat(urlTerkait).then((meta) => {
+            if (sumberAudioAktifDiary !== 'spotify') return;
+            if (meta.judul) trackInfoDiary.judul = meta.judul;
+            if (meta.artis) trackInfoDiary.artis = meta.artis;
+            if (meta.thumb) trackInfoDiary.thumb = meta.thumb;
+            perbaruiTampilanPlayerDiary();
+        });
         return;
     }
 
-    // 3. Jika hanya teks judul tanpa file/link audio: tampilkan status rapi tanpa memutar suara sintesis
+    // 5. Hanya teks judul tanpa link/file audio
     hentikanSemuaAudioDiary(false);
     sumberAudioAktifDiary = 'none';
-    sedangMemutarBacksoundDiary = false;
-    perbaruiTampilanPlayerDiary(namaBacksound);
+    trackInfoDiary = {
+        judul: (infoKoleksi && infoKoleksi.judul) || teks,
+        artis: (infoKoleksi && infoKoleksi.artis) || 'Tempel link YouTube Music / pilih file audio (📂)',
+        thumb: (infoKoleksi && infoKoleksi.thumb) || '',
+        url: ''
+    };
+    perbaruiProgressUIDiary(0, 0);
+    perbaruiTampilanPlayerDiary();
 }
 
-function pauseBacksoundDiary(manual = true) {
+function pauseBacksoundDiary() {
     sedangMemutarBacksoundDiary = false;
 
-    if (sumberAudioAktifDiary === 'local') {
-        if (masterGainDiary && audioCtxDiary && !audioFilePlayerDiary.paused) {
-            const now = audioCtxDiary.currentTime;
-            masterGainDiary.gain.cancelScheduledValues(now);
-            masterGainDiary.gain.setValueAtTime(masterGainDiary.gain.value, now);
-            masterGainDiary.gain.linearRampToValueAtTime(0.001, now + 0.14);
-            setTimeout(() => {
-                if (!sedangMemutarBacksoundDiary) {
-                    try { audioFilePlayerDiary.pause(); } catch (e) {}
-                }
-            }, 150);
-        } else {
-            try { audioFilePlayerDiary.pause(); } catch (e) {}
+    if (sumberAudioAktifDiary === 'youtube') {
+        hentikanTimerProgressYT();
+        if (ytPlayerDiary && ytPlayerReady) {
+            try { ytPlayerDiary.pauseVideo(); } catch (e) {}
         }
-    } else if (sumberAudioAktifDiary === 'remote') {
-        try { audioRemotePlayerDiary.pause(); } catch (e) {}
+    } else if (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') {
+        try { audioElementDiary.pause(); } catch (e) {}
     } else if (wadahEmbedAudioDiary) {
         wadahEmbedAudioDiary.innerHTML = '';
         wadahEmbedAudioDiary.style.display = 'none';
     }
 
-    const namaBacksound = inputLaguDiary ? inputLaguDiary.value.trim() : '';
-    perbaruiTampilanPlayerDiary(namaBacksound);
+    perbaruiIkonPlayPauseYTM();
 }
 
-// Sinkronisasi metadata bitrate & durasi untuk file lokal dan direct stream
-function pasangListenerProgressAudio(elemenAudio, adalahLokal) {
-    elemenAudio.addEventListener('loadedmetadata', () => {
-        const durasi = elemenAudio.duration;
-        if (adalahLokal && fileAudioMetaDiary && Number.isFinite(durasi) && durasi > 0) {
-            fileAudioMetaDiary.estKbps = Math.round((fileAudioMetaDiary.size * 8) / durasi / 1000);
-        }
-        if (waktuTotalDiary) waktuTotalDiary.textContent = formatWaktuAudio(durasi);
-        perbaruiTampilanPlayerDiary();
-    });
+// Progress & durasi untuk Audio Lokal / Direct Stream
+audioElementDiary.addEventListener('loadedmetadata', () => {
+    if (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') {
+        perbaruiProgressUIDiary(audioElementDiary.currentTime, audioElementDiary.duration);
+    }
+});
 
-    elemenAudio.addEventListener('timeupdate', () => {
-        const aktif = dapatkanPlayerAktifElemen();
-        if (aktif !== elemenAudio) return;
-        const cur = elemenAudio.currentTime || 0;
-        const dur = elemenAudio.duration || 0;
-        if (waktuJalanDiary) waktuJalanDiary.textContent = formatWaktuAudio(cur);
-        if (waktuTotalDiary && dur > 0) waktuTotalDiary.textContent = formatWaktuAudio(dur);
-        if (sliderSeekDiary && dur > 0) {
-            sliderSeekDiary.value = String((cur / dur) * 100);
-        }
-    });
-}
+audioElementDiary.addEventListener('timeupdate', () => {
+    if (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') {
+        perbaruiProgressUIDiary(audioElementDiary.currentTime, audioElementDiary.duration);
+    }
+});
 
-pasangListenerProgressAudio(audioFilePlayerDiary, true);
-pasangListenerProgressAudio(audioRemotePlayerDiary, false);
+audioElementDiary.addEventListener('ended', () => {
+    if (!loopAktifDiary) {
+        sedangMemutarBacksoundDiary = false;
+        perbaruiIkonPlayPauseYTM();
+    }
+});
 
+// Kontrol Seek pada Progress Bar Merah Atas
 if (sliderSeekDiary) {
     sliderSeekDiary.addEventListener('input', () => {
-        const aktif = dapatkanPlayerAktifElemen();
-        if (!aktif || !Number.isFinite(aktif.duration) || aktif.duration <= 0) return;
-        aktif.currentTime = (Number(sliderSeekDiary.value) / 100) * aktif.duration;
+        const persen = Number(sliderSeekDiary.value) || 0;
+        if (ytmProgressFill) ytmProgressFill.style.width = `${persen}%`;
+
+        if (sumberAudioAktifDiary === 'youtube' && ytPlayerDiary && ytPlayerReady) {
+            const dur = ytPlayerDiary.getDuration ? ytPlayerDiary.getDuration() : 0;
+            if (dur > 0) {
+                const target = (persen / 100) * dur;
+                ytPlayerDiary.seekTo(target, true);
+                perbaruiProgressUIDiary(target, dur);
+            }
+        } else if (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') {
+            if (Number.isFinite(audioElementDiary.duration) && audioElementDiary.duration > 0) {
+                const target = (persen / 100) * audioElementDiary.duration;
+                audioElementDiary.currentTime = target;
+                perbaruiProgressUIDiary(target, audioElementDiary.duration);
+            }
+        }
     });
 }
 
+// Tombol Play / Pause Bulat Tengah
 if (btnTogglePlayDiary) {
     btnTogglePlayDiary.addEventListener('click', () => {
         if (sedangMemutarBacksoundDiary) {
-            pauseBacksoundDiary(true);
-        } else {
-            if (sumberAudioAktifDiary === 'none' && !fileObjectUrlDiary && (!inputLaguDiary || !cariLinkLaguDariInput(inputLaguDiary.value))) {
-                if (inputFileAudioDiary) inputFileAudioDiary.click();
-                return;
-            }
-            mulaiPutarBacksoundDiary('', true);
+            pauseBacksoundDiary();
+        } else if (sumberAudioAktifDiary === 'youtube' && ytPlayerDiary && ytPlayerReady) {
+            try {
+                ytPlayerDiary.playVideo();
+                sedangMemutarBacksoundDiary = true;
+                mulaiTimerProgressYT();
+                perbaruiIkonPlayPauseYTM();
+            } catch (e) {}
+        } else if (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') {
+            audioElementDiary.play().then(() => {
+                sedangMemutarBacksoundDiary = true;
+                perbaruiIkonPlayPauseYTM();
+            }).catch(() => {});
+        } else if (inputLaguDiary && inputLaguDiary.value.trim()) {
+            mulaiPutarBacksoundDiary(inputLaguDiary.value.trim());
+        } else if (inputFileAudioDiary) {
+            inputFileAudioDiary.click();
         }
     });
 }
 
+// Tombol Prev (-10 detik / Ulang Awal) & Next (+10 detik)
+if (btnPrevDiary) {
+    btnPrevDiary.addEventListener('click', () => {
+        if (sumberAudioAktifDiary === 'youtube' && ytPlayerDiary && ytPlayerReady) {
+            const cur = ytPlayerDiary.getCurrentTime ? ytPlayerDiary.getCurrentTime() : 0;
+            const target = cur > 3 ? Math.max(0, cur - 10) : 0;
+            ytPlayerDiary.seekTo(target, true);
+            perbaruiProgressUIDiary(target, ytPlayerDiary.getDuration ? ytPlayerDiary.getDuration() : 0);
+        } else if (sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') {
+            const target = audioElementDiary.currentTime > 3 ? Math.max(0, audioElementDiary.currentTime - 10) : 0;
+            audioElementDiary.currentTime = target;
+        }
+    });
+}
+
+if (btnNextDiary) {
+    btnNextDiary.addEventListener('click', () => {
+        if (sumberAudioAktifDiary === 'youtube' && ytPlayerDiary && ytPlayerReady) {
+            const cur = ytPlayerDiary.getCurrentTime ? ytPlayerDiary.getCurrentTime() : 0;
+            const dur = ytPlayerDiary.getDuration ? ytPlayerDiary.getDuration() : 0;
+            if (dur > 0) {
+                const target = Math.min(dur - 1, cur + 10);
+                ytPlayerDiary.seekTo(target, true);
+                perbaruiProgressUIDiary(target, dur);
+            }
+        } else if ((sumberAudioAktifDiary === 'local' || sumberAudioAktifDiary === 'remote') && Number.isFinite(audioElementDiary.duration)) {
+            audioElementDiary.currentTime = Math.min(audioElementDiary.duration - 0.5, audioElementDiary.currentTime + 10);
+        }
+    });
+}
+
+// Tombol Repeat / Loop Toggle
+if (btnLoopDiary) {
+    btnLoopDiary.addEventListener('click', () => {
+        loopAktifDiary = !loopAktifDiary;
+        audioElementDiary.loop = loopAktifDiary;
+        btnLoopDiary.classList.toggle('active', loopAktifDiary);
+        btnLoopDiary.title = loopAktifDiary ? 'Ulangi Lagu Otomatis (Repeat Aktif)' : 'Repeat Mati';
+    });
+}
+
+// Tombol Shuffle (Putar Lagu Acak dari Koleksi Lagu / Soundtrack Pengguna)
+if (btnShuffleDiary) {
+    btnShuffleDiary.addEventListener('click', () => {
+        const laguBerlink = koleksiKomik.filter((k) => normalisasiKategori(k.kategori) === 'Lagu / Soundtrack' && k.linkLagu);
+        if (laguBerlink.length === 0) {
+            alert('Belum ada lagu yang memiliki link di tab "🎵 Lagu & Audio". Tempel link YouTube Music di kolom atas untuk memutar!');
+            return;
+        }
+        const acak = laguBerlink[Math.floor(Math.random() * laguBerlink.length)];
+        const label = acak.artisLagu ? `${acak.judul} - ${acak.artisLagu}` : acak.judul;
+        if (inputLaguDiary) inputLaguDiary.value = label;
+        sumberAudioAktifDiary = 'none';
+        mulaiPutarBacksoundDiary(label, {
+            url: acak.linkLagu,
+            judul: acak.judul,
+            artis: acak.artisLagu || 'Koleksi Lagu',
+            thumb: acak.sampul || ''
+        });
+    });
+}
+
+// Kontrol Volume & Mute
 if (sliderVolumeDiary) {
     sliderVolumeDiary.addEventListener('input', () => {
-        const nilaiVol = Number(sliderVolumeDiary.value) / 100;
-        if (masterGainDiary && audioCtxDiary) {
-            masterGainDiary.gain.setTargetAtTime(Math.max(0.001, nilaiVol), audioCtxDiary.currentTime, 0.02);
+        const volAngka = Number(sliderVolumeDiary.value);
+        muteAktifDiary = volAngka === 0;
+        if (volAngka > 0) volumeSebelumMute = volAngka;
+
+        audioElementDiary.volume = volAngka / 100;
+        audioElementDiary.muted = muteAktifDiary;
+        if (ytPlayerDiary && ytPlayerReady) {
+            try {
+                if (muteAktifDiary) ytPlayerDiary.mute(); else ytPlayerDiary.unMute();
+                ytPlayerDiary.setVolume(volAngka);
+            } catch (e) {}
         }
-        audioRemotePlayerDiary.volume = nilaiVol;
+        perbaruiIkonVolumeYTM();
     });
 }
 
+if (btnMuteDiary) {
+    btnMuteDiary.addEventListener('click', () => {
+        muteAktifDiary = !muteAktifDiary;
+        const volTarget = muteAktifDiary ? 0 : (volumeSebelumMute || 85);
+        if (sliderVolumeDiary) sliderVolumeDiary.value = String(volTarget);
+
+        audioElementDiary.muted = muteAktifDiary;
+        audioElementDiary.volume = volTarget / 100;
+        if (ytPlayerDiary && ytPlayerReady) {
+            try {
+                if (muteAktifDiary) ytPlayerDiary.mute(); else ytPlayerDiary.unMute();
+                ytPlayerDiary.setVolume(volTarget);
+            } catch (e) {}
+        }
+        perbaruiIkonVolumeYTM();
+    });
+}
+
+// Reaksi Instan Saat Paste Link YouTube Music / YouTube / Spotify di Kolom Input
 let timerAutoPlayInputLagu = null;
-if (inputLaguDiary) {
-    inputLaguDiary.addEventListener('input', () => {
-        if (timerAutoPlayInputLagu) clearTimeout(timerAutoPlayInputLagu);
-        const teks = inputLaguDiary.value.trim();
+function prosesInputLaguDiary(langsung = false) {
+    if (timerAutoPlayInputLagu) clearTimeout(timerAutoPlayInputLagu);
+    const jalankan = () => {
+        const teks = inputLaguDiary ? inputLaguDiary.value.trim() : '';
         if (!teks) {
             if (!fileObjectUrlDiary) {
                 hentikanSemuaAudioDiary(true);
                 sumberAudioAktifDiary = 'none';
-                sedangMemutarBacksoundDiary = false;
+                trackInfoDiary = { judul: '', artis: '', thumb: '', url: '' };
                 if (barPlayerDiary) barPlayerDiary.style.display = 'none';
             }
             return;
         }
+        if (/^https?:\/\//i.test(teks)) {
+            sumberAudioAktifDiary = 'none';
+        }
+        mulaiPutarBacksoundDiary(teks);
+    };
 
-        // Jika pengguna menempel link baru atau memilih lagu koleksi ber-link, langsung putar jernih
-        timerAutoPlayInputLagu = setTimeout(() => {
-            const urlTerkait = cariLinkLaguDariInput(teks);
-            if (urlTerkait) {
-                // Prioritaskan link yang baru ditempel dibanding file lokal lama
-                if (fileObjectUrlDiary && /^https?:\/\//i.test(teks)) {
-                    sumberAudioAktifDiary = 'none';
-                }
-                mulaiPutarBacksoundDiary(teks);
-            } else {
-                perbaruiTampilanPlayerDiary(teks);
-            }
-        }, 420);
-    });
+    if (langsung) {
+        setTimeout(jalankan, 30);
+    } else {
+        timerAutoPlayInputLagu = setTimeout(jalankan, 380);
+    }
 }
 
-if (selectKualitasAudioDiary) {
-    selectKualitasAudioDiary.addEventListener('change', () => {
-        // Ubah profil EQ / Mastering secara real-time tanpa mengulang lagu dari awal!
-        terapkanProfilKualitasAudio(dapatkanProfilKualitasAudio());
-        perbaruiTampilanPlayerDiary();
-    });
+if (inputLaguDiary) {
+    inputLaguDiary.addEventListener('paste', () => prosesInputLaguDiary(true));
+    inputLaguDiary.addEventListener('input', () => prosesInputLaguDiary(false));
 }
 
 if (btnPilihFileAudioDiary && inputFileAudioDiary) {
@@ -2459,21 +2620,18 @@ if (btnPilihFileAudioDiary && inputFileAudioDiary) {
                 try { URL.revokeObjectURL(fileObjectUrlDiary); } catch (e) {}
             }
             fileObjectUrlDiary = URL.createObjectURL(file);
-            const bagianNama = file.name.split('.');
-            const ext = bagianNama.length > 1 ? bagianNama.pop().toUpperCase() : 'AUDIO';
             const namaBersih = file.name.replace(/\.[^/.]+$/, '');
+            const ext = (file.name.split('.').pop() || 'Audio').toUpperCase();
 
-            fileAudioMetaDiary = {
-                name: namaBersih,
-                size: file.size,
-                ext,
-                estKbps: null
-            };
             sumberAudioAktifDiary = 'local';
-            audioFilePlayerDiary.src = fileObjectUrlDiary;
-            if (inputLaguDiary) {
-                inputLaguDiary.value = namaBersih;
-            }
+            trackInfoDiary = {
+                judul: namaBersih,
+                artis: `File Audio Lokal (${ext})`,
+                thumb: '',
+                url: ''
+            };
+            audioElementDiary.src = fileObjectUrlDiary;
+            if (inputLaguDiary) inputLaguDiary.value = namaBersih;
             mulaiPutarBacksoundDiary(namaBersih);
         }
     });
