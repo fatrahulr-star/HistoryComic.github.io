@@ -1491,189 +1491,247 @@ body {
     margin-bottom: 14px;
 }
 
-/* Bar Pemutar Backsound Frekuensi Emosional + Tombol Pause */
-.bar-player-diary {
-    background: linear-gradient(135deg, rgba(108, 71, 255, 0.18), rgba(236, 72, 153, 0.12));
-    border: 1px solid rgba(167, 139, 250, 0.45);
-    border-radius: 12px;
-    padding: 11px 14px;
+/* Pemutar Backsound Gaya YouTube Music */
+.ytm-player-bar {
+    position: relative;
+    background: #212121;
+    border: 1px solid #323232;
+    border-radius: 10px;
     margin-bottom: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    animation: munculCabang 0.25s ease;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    animation: munculCabang 0.22s ease;
 }
 
-.player-diary-baris-atas {
+/* Progress Bar Merah/Pink Tipis di Tepi Atas (Khas YouTube Music) */
+.ytm-progress-track {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    background: #3d3d3d;
+    cursor: pointer;
+    transition: height 0.15s ease;
+}
+
+.ytm-progress-track:hover {
+    height: 6px;
+}
+
+.ytm-progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, #ff0033, #ff2e63);
+    pointer-events: none;
+    transition: width 0.12s linear;
+}
+
+.ytm-progress-input {
+    position: absolute;
+    inset: -5px 0;
+    width: 100%;
+    height: 14px;
+    opacity: 0;
+    cursor: pointer;
+    margin: 0;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+}
+
+.ytm-player-main {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 14px;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+}
+
+.ytm-track-info {
+    display: flex;
+    align-items: center;
     gap: 12px;
-    flex-wrap: wrap;
-    width: 100%;
-}
-
-.player-diary-judul-baris {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.badge-bitrate-diary {
-    background: rgba(16, 185, 129, 0.16);
-    border: 1px solid rgba(16, 185, 129, 0.45);
-    color: #6ee7b7 !important;
-    font-size: 10px !important;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 999px;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-}
-
-.bar-progress-audio-diary {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding-top: 2px;
-}
-
-.waktu-audio-diary {
-    font-size: 11px;
-    color: #a1a1aa;
-    font-variant-numeric: tabular-nums;
-    min-width: 34px;
-}
-
-.slider-seek-diary {
-    flex: 1;
-    height: 4px;
-    accent-color: #a78bfa;
-    cursor: pointer;
-    padding: 0 !important;
-}
-
-.player-diary-kiri {
-    display: flex;
-    align-items: center;
-    gap: 11px;
     flex: 1;
     min-width: 180px;
+    overflow: hidden;
 }
 
-.gelombang-audio-aktif {
-    display: inline-flex;
+.ytm-thumb-box {
+    width: 46px;
+    height: 46px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #2c2c2c;
+    flex-shrink: 0;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: rgba(108, 71, 255, 0.3);
-    border: 1px solid #8b5cf6;
-    color: #e9d5ff;
-    font-weight: 800;
-    font-size: 12px;
-    letter-spacing: 1px;
-    animation: denyutEmosi 1.6s infinite ease-in-out;
 }
 
-.gelombang-audio-aktif.paused {
-    animation: none;
-    opacity: 0.55;
-    background: #232332;
-    border-color: #3f3f56;
+.ytm-thumb-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
-@keyframes denyutEmosi {
-    0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.45);
-    }
-    50% {
-        transform: scale(1.07);
-        box-shadow: 0 0 14px 3px rgba(236, 72, 153, 0.35);
-    }
+.ytm-thumb-fallback {
+    font-size: 20px;
 }
 
-.player-diary-teks {
+.ytm-meta {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
 }
 
-.player-diary-teks strong {
-    font-size: 13px;
+.ytm-title {
+    font-size: 14px;
+    font-weight: 700;
     color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.player-diary-teks span {
-    font-size: 11px;
-    color: #c4b5fd;
+.ytm-artist {
+    font-size: 12px;
+    color: #aaaaaa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.player-diary-kanan {
+.ytm-controls {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 12px;
+    flex-shrink: 0;
 }
 
-.btn-pause-diary {
-    background: #6c47ff;
-    color: #ffffff;
+.ytm-icon-btn {
+    background: transparent;
     border: none;
-    padding: 8px 14px;
-    border-radius: 9px;
-    font-size: 12px;
-    font-weight: 700;
+    color: #b3b3b3;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    transition: 0.2s;
+    transition: background 0.16s, color 0.16s;
+}
+
+.ytm-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+.ytm-icon-btn.active {
+    color: #ffffff;
+}
+
+.ytm-play-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #333333;
+    border: none;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.16s, transform 0.12s;
+}
+
+.ytm-play-btn:hover {
+    background: #444444;
+    transform: scale(1.04);
+}
+
+.ytm-right-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.ytm-time {
+    font-size: 12px;
+    color: #aaaaaa;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
-.btn-pause-diary.sedang-pause {
-    background: #10b981;
-}
-
-.btn-pause-diary:hover {
-    opacity: 0.92;
-}
-
-.kontrol-volume-diary {
-    display: inline-flex !important;
+.ytm-volume-group {
+    display: flex;
     align-items: center;
     gap: 6px;
-    background: rgba(18, 18, 27, 0.75);
-    border: 1px solid #323248;
-    padding: 5px 10px;
-    border-radius: 9px;
-    margin-bottom: 0 !important;
 }
 
-.kontrol-volume-diary input[type="range"] {
-    width: 72px;
-    padding: 0;
-    accent-color: #a78bfa;
+.ytm-circle-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #2f2f2f;
+    border: none;
+    color: #e4e4e7;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.16s, color 0.16s;
+}
+
+.ytm-circle-btn:hover {
+    background: #424242;
+    color: #ffffff;
+}
+
+.ytm-volume-slider {
+    width: 68px !important;
+    height: 4px;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    accent-color: #ffffff;
     cursor: pointer;
 }
 
 .btn-file-audio-diary {
     background: #222232;
-    color: #d4d4d8;
+    color: #e4e4e7;
     border: 1px solid #383850;
-    padding: 8px 11px;
-    border-radius: 9px;
-    font-size: 11px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    transition: border-color 0.2s, color 0.2s;
 }
 
 .btn-file-audio-diary:hover {
     border-color: #a78bfa;
     color: #ffffff;
+}
+
+.yt-hidden-host {
+    position: fixed;
+    left: -9999px;
+    bottom: 0;
+    width: 240px;
+    height: 240px;
+    opacity: 0.001;
+    pointer-events: none;
+    overflow: hidden;
 }
 
 .wadah-embed-audio-diary {
