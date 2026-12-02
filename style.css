@@ -1441,7 +1441,17 @@ body {
 }
 
 .diary-form-bottom {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+}
+
+.diary-lagu-input-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.diary-lagu-input-group input {
+    flex: 1;
 }
 
 .diary-form-card input,
