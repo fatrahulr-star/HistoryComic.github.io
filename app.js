@@ -2942,9 +2942,11 @@ function tampilkanDaftarDiary() {
         const fotoHTML = item.sampul
             ? `<img src="${item.sampul}" alt="Foto Kenangan" class="diary-entry-photo">`
             : '';
-        const profilItem = PROFIL_KUALITAS_AUDIO[item.kualitasAudioDiary] || PROFIL_KUALITAS_AUDIO['hifi-clarity'];
+        const teksArtisChip = item.laguArtisDiary && !item.laguArtisDiary.includes('Tempel link')
+            ? ` • ${bersihkanTeks(item.laguArtisDiary)}`
+            : '';
         const laguHTML = item.laguDiary
-            ? `<button type="button" class="diary-entry-song" onclick="putarBacksoundRiwayatDiary('${item.id}')" style="cursor:pointer;" title="Klik untuk Memutar / Pause Backsound Cerita Ini">🎵 ${bersihkanTeks(item.laguDiary)} (${profilItem.label}) • ▶️/⏸️</button>`
+            ? `<button type="button" class="diary-entry-song" onclick="putarBacksoundRiwayatDiary('${item.id}')" style="cursor:pointer;" title="Klik untuk Memutar / Pause Backsound Cerita Ini">🎵 ${bersihkanTeks(item.laguDiary)}${teksArtisChip} • ▶️/⏸️</button>`
             : '';
 
         kartu.innerHTML = `
