@@ -391,41 +391,51 @@
 
                     <div class="diary-form-bottom">
                         <div>
-                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (Otomatis Diputar)</label>
-                            <input type="text" id="lagu-diary" list="daftar-lagu-koleksi-diary" placeholder="Ketik judul / pilih backsound / tempel link audio...">
+                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (File Audio, Link YouTube / Spotify / MP3)</label>
+                            <input type="text" id="lagu-diary" list="daftar-lagu-koleksi-diary" placeholder="Pilih dari koleksi lagu, tempel link audio, atau pilih file MP3/FLAC/WAV...">
                             <datalist id="daftar-lagu-koleksi-diary"></datalist>
                         </div>
                         <div>
-                            <label for="frekuensi-backsound-diary">🌊 Frekuensi Emosi Backsound</label>
-                            <select id="frekuensi-backsound-diary">
-                                <option value="432">🌌 432 Hz • Deep Emotional & Nostalgia (Sesuai Mood)</option>
-                                <option value="396">🌧️ 396 Hz • Melancholy Piano & Rintik Hujan (Menyentuh Hati)</option>
-                                <option value="528">✨ 528 Hz • Warm Peace & Healing (Tenang & Bersyukur)</option>
-                                <option value="639">💜 639 Hz • Heart & Memory Resonance (Kenangan Mendalam)</option>
+                            <label for="kualitas-audio-diary">🎧 Format & Kejernihan Audio (Hi-Fi Mastering)</label>
+                            <select id="kualitas-audio-diary">
+                                <option value="hifi-clarity">🎧 Hi-Fi Studio Clarity (Jernih, Bersih & Seimbang)</option>
+                                <option value="crystal-vocal">✨ Crystal Vocal & Acoustic (Vokal & Detail Tajam)</option>
+                                <option value="warm-studio">🎵 Warm Studio Mastering (Halus & Hangat)</option>
+                                <option value="original-lossless">🔊 Original Pure Audio (Murni Bitrate Asli / Bypass EQ)</option>
                             </select>
                         </div>
                     </div>
 
-                    <!-- Pemutar Backsound Frekuensi Emosional Otomatis + Tombol Pause -->
+                    <!-- Pemutar Backsound Hi-Fi Jernih + Kontrol Playback & Bitrate -->
                     <div id="bar-player-diary" class="bar-player-diary" style="display: none;">
-                        <div class="player-diary-kiri">
-                            <span id="ikon-gelombang-diary" class="gelombang-audio-aktif">ılılı</span>
-                            <div class="player-diary-teks">
-                                <strong id="judul-player-diary">Alunan Frekuensi Emosi (432 Hz)</strong>
-                                <span id="sub-player-diary">Memutar frekuensi ambient yang membawa suasana hati...</span>
+                        <div class="player-diary-baris-atas">
+                            <div class="player-diary-kiri">
+                                <span id="ikon-gelombang-diary" class="gelombang-audio-aktif paused">ılılı</span>
+                                <div class="player-diary-teks">
+                                    <div class="player-diary-judul-baris">
+                                        <strong id="judul-player-diary">Backsound Siap Diputar</strong>
+                                        <span id="badge-bitrate-diary" class="badge-bitrate-diary">Hi-Fi Audio</span>
+                                    </div>
+                                    <span id="sub-player-diary">Pilih file audio (MP3/WAV/FLAC/M4A) atau tempel link lagu untuk kualitas jernih.</span>
+                                </div>
+                            </div>
+                            <div class="player-diary-kanan">
+                                <button type="button" id="btn-toggle-play-diary" class="btn-pause-diary sedang-pause" title="Putar / Pause Backsound">▶️ Putar</button>
+                                <label class="kontrol-volume-diary" title="Atur Volume Backsound">
+                                    <span>🔊</span>
+                                    <input type="range" id="volume-backsound-diary" min="0" max="100" value="80">
+                                </label>
+                                <button type="button" id="btn-pilih-file-audio-diary" class="btn-file-audio-diary" title="Pilih File Audio Kualitas Tinggi (MP3, WAV, FLAC, M4A, OGG)">📂 Pilih Audio</button>
+                                <input type="file" id="input-file-audio-diary" accept="audio/*,.flac,.wav,.mp3,.m4a,.aac,.ogg" style="display: none;">
                             </div>
                         </div>
-                        <div class="player-diary-kanan">
-                            <button type="button" id="btn-toggle-play-diary" class="btn-pause-diary" title="Pause / Putar Backsound">⏸️ Pause</button>
-                            <label class="kontrol-volume-diary" title="Atur Volume Frekuensi Backsound">
-                                <span>🔉</span>
-                                <input type="range" id="volume-backsound-diary" min="0" max="100" value="55">
-                            </label>
-                            <button type="button" id="btn-pilih-file-audio-diary" class="btn-file-audio-diary" title="Gunakan File Musik MP3 dari Perangkat (Opsional)">📂 File MP3</button>
-                            <input type="file" id="input-file-audio-diary" accept="audio/*" style="display: none;">
+                        <div id="bar-progress-audio-diary" class="bar-progress-audio-diary" style="display: none;">
+                            <span id="waktu-jalan-diary" class="waktu-audio-diary">0:00</span>
+                            <input type="range" id="slider-seek-diary" class="slider-seek-diary" min="0" max="100" value="0" step="0.1">
+                            <span id="waktu-total-diary" class="waktu-audio-diary">0:00</span>
                         </div>
                     </div>
-                    <!-- Wadah Tersembunyi untuk Embed Audio Eksternal jika Pengguna Menempel Link -->
+                    <!-- Wadah Embed Audio Eksternal (YouTube HD / Spotify) -->
                     <div id="wadah-embed-audio-diary" class="wadah-embed-audio-diary" style="display: none;"></div>
 
                     <div class="diary-photo-row">
