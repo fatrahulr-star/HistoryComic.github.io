@@ -2035,6 +2035,28 @@ body {
         border-radius: 16px;
     }
 
+    .ytm-player-main {
+        padding: 10px 12px;
+        gap: 10px;
+    }
+
+    .ytm-track-info {
+        min-width: 100%;
+    }
+
+    .ytm-controls {
+        gap: 8px;
+    }
+
+    .ytm-right-controls {
+        margin-left: auto;
+        gap: 8px;
+    }
+
+    .ytm-volume-slider {
+        width: 52px !important;
+    }
+
     .diary-filter-bar {
         width: 100%;
     }
