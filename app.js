@@ -2804,10 +2804,10 @@ window.putarBacksoundRiwayatDiary = (idDokumen) => {
     }
 
     if (inputLaguDiary) inputLaguDiary.value = data.laguDiary;
-    if (selectFrekuensiDiary && data.frekuensiDiary) {
-        selectFrekuensiDiary.value = data.frekuensiDiary;
+    if (selectKualitasAudioDiary && data.kualitasAudioDiary && PROFIL_KUALITAS_AUDIO[data.kualitasAudioDiary]) {
+        selectKualitasAudioDiary.value = data.kualitasAudioDiary;
+        terapkanProfilKualitasAudio(dapatkanProfilKualitasAudio());
     }
-    setMoodDiaryPilihan(data.moodDiary || '😊 Senang');
     mulaiPutarBacksoundDiary(data.laguDiary);
 };
 
@@ -2821,8 +2821,9 @@ window.editCeritaDiary = (idDokumen) => {
     setMoodDiaryPilihan(data.moodDiary || '😊 Senang');
     inputIsiDiary.value = data.isiDiary || '';
     inputLaguDiary.value = data.laguDiary || '';
-    if (selectFrekuensiDiary && data.frekuensiDiary) {
-        selectFrekuensiDiary.value = data.frekuensiDiary;
+    if (selectKualitasAudioDiary && data.kualitasAudioDiary && PROFIL_KUALITAS_AUDIO[data.kualitasAudioDiary]) {
+        selectKualitasAudioDiary.value = data.kualitasAudioDiary;
+        terapkanProfilKualitasAudio(dapatkanProfilKualitasAudio());
     }
     if (data.laguDiary) {
         mulaiPutarBacksoundDiary(data.laguDiary);
