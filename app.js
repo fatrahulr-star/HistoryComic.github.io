@@ -2504,9 +2504,6 @@ function setMoodDiaryPilihan(mood) {
     pilihanMoodDiary.forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-mood') === moodDiaryAktif);
     });
-    if (sedangMemutarBacksoundDiary) {
-        mulaiPutarBacksoundDiary();
-    }
 }
 
 pilihanMoodDiary.forEach((btn) => {
@@ -2522,9 +2519,19 @@ function resetFormDiary() {
     setMoodDiaryPilihan('😊 Senang');
     diarySedangDiedit = null;
     fotoDiarySaatIni = null;
-    audioFilePlayerDiary.src = '';
-    pauseBacksoundDiary(false);
+    hentikanSemuaAudioDiary(true);
+    if (fileObjectUrlDiary) {
+        try { URL.revokeObjectURL(fileObjectUrlDiary); } catch (e) {}
+        fileObjectUrlDiary = null;
+    }
+    fileAudioMetaDiary = null;
+    sumberAudioAktifDiary = 'none';
+    urlEmbedAktifDiary = '';
+    sedangMemutarBacksoundDiary = false;
+    audioFilePlayerDiary.removeAttribute('src');
+    audioRemotePlayerDiary.removeAttribute('src');
     if (barPlayerDiary) barPlayerDiary.style.display = 'none';
+    if (barProgressAudioDiary) barProgressAudioDiary.style.display = 'none';
     if (previewFotoDiaryImg) previewFotoDiaryImg.src = '';
     if (previewFotoDiaryWadah) previewFotoDiaryWadah.style.display = 'none';
     if (btnSimpanDiary) btnSimpanDiary.textContent = '✨ Simpan Cerita Hari Ini';
