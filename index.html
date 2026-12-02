@@ -389,53 +389,77 @@
                         <textarea id="isi-diary" rows="5" autocapitalize="sentences" placeholder="Ceritakan dengan bebas apa saja yang terjadi hari ini... Hal yang membuatmu senang, kejadian lucu, masalah yang kamu hadapi, atau hal kecil yang ingin kamu kenang." required></textarea>
                     </div>
 
-                    <div class="diary-form-bottom">
-                        <div>
-                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (File Audio, Link YouTube / Spotify / MP3)</label>
-                            <input type="text" id="lagu-diary" list="daftar-lagu-koleksi-diary" placeholder="Pilih dari koleksi lagu, tempel link audio, atau pilih file MP3/FLAC/WAV...">
+                    <div class="diary-form-bottom diary-audio-input-row">
+                        <div class="diary-audio-input-wrap">
+                            <label for="lagu-diary">🎵 Lagu / Backsound Hari Ini (Tempel Link YouTube Music / YouTube / Spotify / MP3)</label>
+                            <div class="diary-lagu-input-group">
+                                <input type="text" id="lagu-diary" list="daftar-lagu-koleksi-diary" placeholder="Tempel link YouTube Music / YouTube di sini, atau pilih lagu dari koleksi...">
+                                <button type="button" id="btn-pilih-file-audio-diary" class="btn-file-audio-diary" title="Pilih File Audio dari Perangkat (MP3, WAV, FLAC, M4A, OGG)">📂 Audio</button>
+                                <input type="file" id="input-file-audio-diary" accept="audio/*,.flac,.wav,.mp3,.m4a,.aac,.ogg" style="display: none;">
+                            </div>
                             <datalist id="daftar-lagu-koleksi-diary"></datalist>
-                        </div>
-                        <div>
-                            <label for="kualitas-audio-diary">🎧 Format & Kejernihan Audio (Hi-Fi Mastering)</label>
-                            <select id="kualitas-audio-diary">
-                                <option value="hifi-clarity">🎧 Hi-Fi Studio Clarity (Jernih, Bersih & Seimbang)</option>
-                                <option value="crystal-vocal">✨ Crystal Vocal & Acoustic (Vokal & Detail Tajam)</option>
-                                <option value="warm-studio">🎵 Warm Studio Mastering (Halus & Hangat)</option>
-                                <option value="original-lossless">🔊 Original Pure Audio (Murni Bitrate Asli / Bypass EQ)</option>
-                            </select>
                         </div>
                     </div>
 
-                    <!-- Pemutar Backsound Hi-Fi Jernih + Kontrol Playback & Bitrate -->
-                    <div id="bar-player-diary" class="bar-player-diary" style="display: none;">
-                        <div class="player-diary-baris-atas">
-                            <div class="player-diary-kiri">
-                                <span id="ikon-gelombang-diary" class="gelombang-audio-aktif paused">ılılı</span>
-                                <div class="player-diary-teks">
-                                    <div class="player-diary-judul-baris">
-                                        <strong id="judul-player-diary">Backsound Siap Diputar</strong>
-                                        <span id="badge-bitrate-diary" class="badge-bitrate-diary">Hi-Fi Audio</span>
-                                    </div>
-                                    <span id="sub-player-diary">Pilih file audio (MP3/WAV/FLAC/M4A) atau tempel link lagu untuk kualitas jernih.</span>
+                    <!-- Pemutar Backsound Gaya YouTube Music -->
+                    <div id="bar-player-diary" class="ytm-player-bar" style="display: none;">
+                        <!-- Progress Bar Tipis di Sisi Paling Atas (Seperti YouTube Music) -->
+                        <div class="ytm-progress-track" title="Geser atau klik untuk lompat ke bagian lagu">
+                            <div id="ytm-progress-fill" class="ytm-progress-fill"></div>
+                            <input type="range" id="slider-seek-diary" class="ytm-progress-input" min="0" max="100" value="0" step="0.1" aria-label="Posisi lagu">
+                        </div>
+
+                        <div class="ytm-player-main">
+                            <!-- Kiri: Cover Album + Judul + Artis -->
+                            <div class="ytm-track-info">
+                                <div class="ytm-thumb-box">
+                                    <img id="ytm-thumb-diary" src="" alt="Cover Lagu" style="display: none;">
+                                    <span id="ytm-thumb-fallback" class="ytm-thumb-fallback">🎵</span>
+                                </div>
+                                <div class="ytm-meta">
+                                    <strong id="judul-player-diary" class="ytm-title">Backsound Siap Diputar</strong>
+                                    <span id="artis-player-diary" class="ytm-artist">Tempel link YouTube Music / YouTube</span>
                                 </div>
                             </div>
-                            <div class="player-diary-kanan">
-                                <button type="button" id="btn-toggle-play-diary" class="btn-pause-diary sedang-pause" title="Putar / Pause Backsound">▶️ Putar</button>
-                                <label class="kontrol-volume-diary" title="Atur Volume Backsound">
-                                    <span>🔊</span>
-                                    <input type="range" id="volume-backsound-diary" min="0" max="100" value="80">
-                                </label>
-                                <button type="button" id="btn-pilih-file-audio-diary" class="btn-file-audio-diary" title="Pilih File Audio Kualitas Tinggi (MP3, WAV, FLAC, M4A, OGG)">📂 Pilih Audio</button>
-                                <input type="file" id="input-file-audio-diary" accept="audio/*,.flac,.wav,.mp3,.m4a,.aac,.ogg" style="display: none;">
+
+                            <!-- Tengah: Shuffle, Prev (-10s), Play/Pause Bulat, Next (+10s), Repeat -->
+                            <div class="ytm-controls">
+                                <button type="button" id="btn-shuffle-diary" class="ytm-icon-btn" title="Putar Lagu Acak dari Koleksi">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+                                </button>
+                                <button type="button" id="btn-prev-diary" class="ytm-icon-btn" title="Mundur 10 detik / Ulang dari awal">
+                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                                </button>
+                                <button type="button" id="btn-toggle-play-diary" class="ytm-play-btn" title="Putar / Pause">
+                                    <svg id="ikon-play-ytm" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                                    <svg id="ikon-pause-ytm" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                                </button>
+                                <button type="button" id="btn-next-diary" class="ytm-icon-btn" title="Maju 10 detik">
+                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                                </button>
+                                <button type="button" id="btn-loop-diary" class="ytm-icon-btn active" title="Ulangi Lagu Otomatis (Repeat Aktif)">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+                                </button>
+                            </div>
+
+                            <!-- Kanan: Waktu, Volume & Buka Link -->
+                            <div class="ytm-right-controls">
+                                <span id="waktu-player-diary" class="ytm-time">0:00 / 0:00</span>
+                                <div class="ytm-volume-group">
+                                    <button type="button" id="btn-mute-diary" class="ytm-circle-btn" title="Bisukan / Nyalakan Suara">
+                                        <svg id="ikon-vol-on" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                                        <svg id="ikon-vol-mute" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display: none;"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg>
+                                    </button>
+                                    <input type="range" id="volume-backsound-diary" class="ytm-volume-slider" min="0" max="100" value="85" aria-label="Volume backsound">
+                                </div>
+                                <a id="btn-buka-link-diary" href="#" target="_blank" rel="noopener noreferrer" class="ytm-circle-btn" title="Buka Lagu Asli di Tab Baru" style="display: none;">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+                                </a>
                             </div>
                         </div>
-                        <div id="bar-progress-audio-diary" class="bar-progress-audio-diary" style="display: none;">
-                            <span id="waktu-jalan-diary" class="waktu-audio-diary">0:00</span>
-                            <input type="range" id="slider-seek-diary" class="slider-seek-diary" min="0" max="100" value="0" step="0.1">
-                            <span id="waktu-total-diary" class="waktu-audio-diary">0:00</span>
-                        </div>
                     </div>
-                    <!-- Wadah Embed Audio Eksternal (YouTube HD / Spotify) -->
+                    <!-- Mesin YouTube IFrame API (Tersembunyi Off-Screen agar Pemutaran Mulus) & Embed Spotify -->
+                    <div id="yt-hidden-host" class="yt-hidden-host" aria-hidden="true"></div>
                     <div id="wadah-embed-audio-diary" class="wadah-embed-audio-diary" style="display: none;"></div>
 
                     <div class="diary-photo-row">
