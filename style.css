@@ -1489,11 +1489,60 @@ body {
     padding: 11px 14px;
     margin-bottom: 14px;
     display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: munculCabang 0.25s ease;
+}
+
+.player-diary-baris-atas {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    animation: munculCabang 0.25s ease;
+    width: 100%;
+}
+
+.player-diary-judul-baris {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.badge-bitrate-diary {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7 !important;
+    font-size: 10px !important;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.bar-progress-audio-diary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding-top: 2px;
+}
+
+.waktu-audio-diary {
+    font-size: 11px;
+    color: #a1a1aa;
+    font-variant-numeric: tabular-nums;
+    min-width: 34px;
+}
+
+.slider-seek-diary {
+    flex: 1;
+    height: 4px;
+    accent-color: #a78bfa;
+    cursor: pointer;
+    padding: 0 !important;
 }
 
 .player-diary-kiri {
