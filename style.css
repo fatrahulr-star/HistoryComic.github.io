@@ -10,6 +10,7 @@ body {
     color: #f4f4f6;
     font-family: 'Segoe UI', Inter, Roboto, sans-serif;
     min-height: 100vh;
+    overflow-x: clip;
 }
 
 /* 1. NAVBAR ATAS */
@@ -122,10 +123,10 @@ body {
     padding: 0 20px;
 }
 
-/* 4 Tab Utama: Komik, Novel (Bercabang), Buku Bacaan Biasa, dan Lagu & Audio */
+/* 5 Tab Utama: Komik, Novel (Bercabang), Buku Bacaan Biasa, Lagu & Audio, dan Job Me */
 .category-tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 10px;
     margin-bottom: 12px;
     background-color: #141419;
@@ -1976,6 +1977,10 @@ body {
         gap: 8px;
         padding: 6px;
         margin-bottom: 14px;
+    }
+
+    .cat-btn-jobme {
+        grid-column: 1 / -1;
     }
 
     .cat-btn {

@@ -2,9 +2,11 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HistorySaver - Komik, Novel, Buku & Soundtrack History</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#121217">
+    <title>HistorySaver - Komik, Novel, Buku, Soundtrack &amp; Job Me</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="jobme/jobme.css">
 </head>
 <body>
 
@@ -33,12 +35,13 @@
             <button type="button" id="btn-tutup-notif" class="btn-close-kecil">✕</button>
         </div>
 
-        <!-- 4 Tab Utama: Komik, Novel (Bercabang: Light Novel & Novel Biasa), Buku Bacaan Biasa, dan Lagu / Soundtrack -->
+        <!-- 5 Tab Utama: Komik, Novel (Bercabang: Light Novel & Novel Biasa), Buku Bacaan Biasa, Lagu & Audio, dan Job Me -->
         <div class="category-tabs">
             <button type="button" class="cat-btn active" id="tab-komik" data-kategori="Komik">📘 Komik</button>
             <button type="button" class="cat-btn" id="tab-novel" data-kategori="Novel">📖 Novel ▾</button>
             <button type="button" class="cat-btn" id="tab-buku" data-kategori="Buku Bacaan Biasa">📕 Buku Bacaan</button>
             <button type="button" class="cat-btn" id="tab-lagu" data-kategori="Lagu / Soundtrack">🎵 Lagu & Audio</button>
+            <button type="button" class="cat-btn cat-btn-jobme" id="tab-jobme" data-kategori="Job Me">💼 Job Me</button>
         </div>
 
         <!-- Cabang Pilihan Novel: Light Novel & Novel Biasa -->
@@ -46,6 +49,9 @@
             <button type="button" class="sub-novel-btn active" data-subnovel="Light Novel">✨ Light Novel</button>
             <button type="button" class="sub-novel-btn" data-subnovel="Novel Biasa">📖 Novel Biasa</button>
         </div>
+
+        <!-- PANEL JOB ME (Rekap Otomatis Varian & Order) -->
+        <section id="panel-jobme" style="display: none;"></section>
 
         <section class="search-section">
             <div class="search-box">
@@ -547,6 +553,12 @@
             </div>
         </div>
     </div>
+
+    <!-- Modul Job Me (Rekap Otomatis Varian & Order) -->
+    <script defer src="jobme/categorizer.js"></script>
+    <script defer src="jobme/parser.js"></script>
+    <script defer src="jobme/sample-data.js"></script>
+    <script defer src="jobme/jobme.js"></script>
 
     <!-- Wajib menggunakan type="module" untuk Firebase -->
     <script type="module" src="app.js"></script>

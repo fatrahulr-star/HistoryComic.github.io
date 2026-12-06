@@ -138,6 +138,10 @@ const tabKomik = document.getElementById('tab-komik');
 const tabNovel = document.getElementById('tab-novel');
 const tabBuku = document.getElementById('tab-buku');
 const tabLagu = document.getElementById('tab-lagu');
+const tabJobMe = document.getElementById('tab-jobme');
+const panelJobMe = document.getElementById('panel-jobme');
+const searchSection = document.querySelector('.search-section');
+const sectionTitleBar = document.querySelector('.section-title');
 const cabangNovelBar = document.getElementById('cabang-novel-bar');
 const subNovelBtns = document.querySelectorAll('.sub-novel-btn');
 
@@ -638,8 +642,10 @@ onAuthStateChanged(auth, async (user) => {
         userSaatIni = user;
         modalAuth.style.display = 'none';
         btnBukaLogin.style.display = 'none';
-        btnBukaShinigami.style.display = 'inline-block';
-        btnBukaTambah.style.display = 'inline-block';
+        if (kategoriAktif !== 'Job Me') {
+            btnBukaShinigami.style.display = 'inline-block';
+            btnBukaTambah.style.display = 'inline-block';
+        }
         infoAkunNav.style.display = 'flex';
         teksUser.textContent = user.email;
         await muatKomikDariCloud();
@@ -755,6 +761,7 @@ window.pilihFilterPlatform = (nilaiPlatform) => {
 
 // 6. TAMPILKAN GRID KOLEKSI SESUAI TAB AKTIF
 function tampilkanKomik() {
+    if (kategoriAktif === 'Job Me') return;
     wadahDaftar.innerHTML = '';
     const kataKunci = inputCari.value.toLowerCase();
 
@@ -1457,6 +1464,35 @@ function sinkronkanTabDenganKategori(tipe) {
     tabNovel.classList.remove('active');
     tabBuku.classList.remove('active');
     tabLagu.classList.remove('active');
+    if (tabJobMe) tabJobMe.classList.remove('active');
+
+    if (tipe === 'Job Me') {
+        if (tabJobMe) tabJobMe.classList.add('active');
+        cabangNovelBar.style.display = 'none';
+        panelTambah.style.display = 'none';
+        panelShinigami.style.display = 'none';
+        showcaseAudioWadah.style.display = 'none';
+        if (searchSection) searchSection.style.display = 'none';
+        if (sectionTitleBar) sectionTitleBar.style.display = 'none';
+        wadahDaftar.style.display = 'none';
+        btnBukaTambah.style.display = 'none';
+        btnBukaShinigami.style.display = 'none';
+        if (panelJobMe) panelJobMe.style.display = 'block';
+        if (window.JobMeApp && typeof window.JobMeApp.init === 'function') {
+            window.JobMeApp.init();
+        }
+        return;
+    }
+
+    // Kembalikan tampilan koleksi biasa saat berpindah dari Job Me
+    if (panelJobMe) panelJobMe.style.display = 'none';
+    if (searchSection) searchSection.style.display = '';
+    if (sectionTitleBar) sectionTitleBar.style.display = '';
+    wadahDaftar.style.display = '';
+    if (userSaatIni) {
+        btnBukaTambah.style.display = 'inline-block';
+        btnBukaShinigami.style.display = 'inline-block';
+    }
 
     if (tipe === 'Komik') {
         tabKomik.classList.add('active');
@@ -1787,6 +1823,12 @@ tabLagu.addEventListener('click', () => {
     sinkronkanTabDenganKategori('Lagu / Soundtrack');
     tampilkanKomik();
 });
+
+if (tabJobMe) {
+    tabJobMe.addEventListener('click', () => {
+        sinkronkanTabDenganKategori('Job Me');
+    });
+}
 
 subNovelBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
